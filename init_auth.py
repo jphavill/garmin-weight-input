@@ -4,8 +4,8 @@
 import os
 import sys
 from getpass import getpass
-from tempfile import TemporaryDirectory
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from dotenv import load_dotenv
 from garminconnect import Garmin

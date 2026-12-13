@@ -84,8 +84,8 @@ def test_unsupported_source_and_repeat_run(client, tmp_path):
 
 
 def test_default_cli_collects_all_sessions(client, tmp_path, monkeypatch):
-    import collect_bouldering
     import auth.garmin_auth
+    import collect_bouldering
 
     monkeypatch.setattr("sys.argv", ["collect_bouldering.py"])
     monkeypatch.setattr(collect_bouldering, "DATA", tmp_path)

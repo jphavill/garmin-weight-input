@@ -391,8 +391,26 @@ response alone doesn't verify authentication.
 
 ## Docker deployment
 
-The homelab registry treats Garmin as local-only. These commands run on the
-current Docker host. No remote deployment is required.
+### Managed releases
+
+Activate the Mac virtual environment and install requirements.txt and Ruff. Use Node 22.
+Run `make format-backend`, then `./scripts/flow test`. Stage intended changes and run
+`./scripts/flow release-dev -m "message"` or deploy a published ref with
+`./scripts/flow deploy-dev <ref>`. Use `make live-dev` to watch local edits on darman.
+Run `make status-dev`, `make logs-dev` or `make rollback-dev` as needed.
+
+Production requires an explicit request. Run `make check-release RELEASE_ENV=prod`,
+`make deploy-prod REF=<main-sha>` and `./scripts/flow verify prod <main-sha>`.
+Use `make status-prod`, `make logs-prod`, `make backup-prod` and `make rollback-prod`.
+The managed service keeps port 8002, /analytics/, /health and the garmin-weight-api container.
+The host .env and data stay at ~/garmin-weight-input on darman and
+~/dockerStuff/garmin-weight-input on jasonhome. Never sync these directories.
+Backups contain private data and tokens. Rollback switches code only. Review schema
+compatibility before rollback and restore a matching backup manually if required.
+
+### Standalone Docker setup
+
+Use this only on an unmanaged host.
 
 1. For local Docker, create the local token store as described above. For remote Docker, provision after startup from the MacBook. For a new setup, create
    the virtual environment first with `python3.11 -m venv .venv` or use a newer

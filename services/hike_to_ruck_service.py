@@ -13,7 +13,11 @@ from services.activity_payloads import (
     compute_grams_from_kg,
     derive_rucking_activity_title,
 )
-from services.activity_rules import extract_activity_type_key, is_hiking, is_within_hours
+from services.activity_rules import (
+    extract_activity_type_key,
+    is_hiking,
+    is_within_hours,
+)
 from services.garmin_gateway import (
     get_activity_details,
     get_latest_activity_summary,

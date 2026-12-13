@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Run from any directory inside a generated project."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import urlopen
+
+
+class Failure(Exception):
+    pass
+
+
+def run(*args, capture=False):
+    with LOG.open("ab") as log:
+        result = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE if capture else log, stderr=log)
+    if result.returncode:
+        raise Failure(f"{args[0]} {args[1]} exited {result.returncode}")
+    if capture:
+        return result.stdout.decode().strip()
+
+
+def read_url(url, as_json=False):
+    with urlopen(url, timeout=4) as response:
+        if response.status != 200:
+            raise ValueError(f"HTTP {response.status}")
+        if as_json:
+            return json.load(response)
+
+
+def verify(sha, env):
+    date = run("git", "show", "-s", "--format=%cI", sha, capture=True)
+    assignment = re.search(r"^APP\s*:?=\s*([\w.-]+)\s*$",
+                           (ROOT / "Makefile").read_text(), re.M)
+    config_file = ROOT / "scripts/flow.json"
+    config = json.loads(config_file.read_text()) if config_file.exists() else {}
+    name = os.environ.get("FLOW_SERVICE") or config.get("service") or (assignment and assignment[1])
+    health_path = config.get("health_path", "/api/health")
+    expected = config.get("health_response", {"status": "ok"})
+    if not name or name == "__APP__":
+        raise Failure("set FLOW_SERVICE to the registered project name")
+    deadline = time.monotonic() + 120
+    endpoint = os.environ.get("ODIN_API", "http://100.77.232.83:8006/api/services")
+    while True:
+        stage = "Odin inventory"
+        try:
+            entry = read_url(endpoint, True)[env]["services"][name]
+            if entry["sha"] != sha or entry["date"] != date or entry.get("source") == "live base":
+                raise ValueError("waiting for selected commit and commit time")
+            url = entry["url"]
+            if urlsplit(url).scheme not in ("http", "https"):
+                raise ValueError("missing or invalid service URL")
+            stage = "frontend"
+            read_url(url)
+            stage = "API health"
+            if read_url(urljoin(url, health_path), True) != expected:
+                raise ValueError("unexpected health response")
+            return url
+        except (OSError, URLError, ValueError, KeyError, TypeError) as exc:
+            reason = f"{stage}: {exc}"
+            with LOG.open("a") as log:
+                print(reason, file=log)
+        if time.monotonic() >= deadline:
+            raise Failure(reason)
+        time.sleep(5)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("test")
+    for action in ("publish", "release-dev"):
+        commands.add_parser(action).add_argument("-m", "--message",
+            help="commit currently staged changes before continuing")
+    commands.add_parser("deploy-dev").add_argument("ref", nargs="?", default="HEAD")
+    check = commands.add_parser("verify")
+    check.add_argument("env", choices=("dev", "prod"))
+    check.add_argument("ref", nargs="?", default="HEAD")
+    opt = parser.parse_args()
+    action = opt.action
+    global ROOT, LOG
+    ROOT = Path.cwd()
+    with tempfile.NamedTemporaryFile(prefix="project-flow-", suffix=".log", delete=False) as log:
+        LOG = Path(log.name)
+    phase = action
+    try:
+        ROOT = Path(run("git", "rev-parse", "--show-toplevel", capture=True))
+        if action in ("release-dev", "publish"):
+            phase = "select-branch"
+            branch = run("git", "symbolic-ref", "--short", "HEAD", capture=True)
+            if action == "release-dev":
+                phase = "check-worktree"
+                if (run("git", "diff", "--name-only", capture=True)
+                        or run("git", "ls-files", "--others", "--exclude-standard", capture=True)):
+                    raise Failure("stage intended files and use a clean checkout for release-dev")
+            staged = run("git", "diff", "--cached", "--name-only", capture=True)
+            if staged and not opt.message:
+                raise Failure("supply -m to commit staged changes")
+            if action == "release-dev":
+                phase = "format-backend"
+                config_file = ROOT / "scripts/flow.json"
+                config = json.loads(config_file.read_text()) if config_file.exists() else {}
+                run("make", "format-backend")
+                if run("git", "diff", "--name-only", capture=True):
+                    if not opt.message:
+                        raise Failure("Ruff applied fixes. Re-run with -m to commit them.")
+                    run("git", "add", "-u", "--", config.get("backend_path", "backend"))
+                staged = run("git", "diff", "--cached", "--name-only", capture=True)
+            if staged:
+                phase = "commit"
+                run("git", "commit", "-m", opt.message)
+        sha = run("git", "rev-parse", "--verify", "--end-of-options",
+                  getattr(opt, "ref", "HEAD") + "^{commit}", capture=True)
+        if action == "release-dev" and run("git", "status", "--porcelain", capture=True):
+            raise Failure("release-dev needs a clean checkout to test the selected commit")
+        if action == "test":
+            phase = "test"
+            run("make", "check-release")
+        if action == "publish":
+            phase = "push"
+            run("git", "push", "origin", sha + ":refs/heads/" + branch)
+        if action in ("release-dev", "deploy-dev"):
+            phase = action
+            run("make", action, "REF=" + sha)
+        detail = ""
+        if action in ("release-dev", "deploy-dev", "verify"):
+            phase = "verify"
+            detail = " " + verify(sha, getattr(opt, "env", "dev"))
+        print(f"OK {action}" + ("" if action == "test" else f" {sha[:12]}") + detail)
+        LOG.unlink()
+    except (Failure, OSError, ValueError) as exc:
+        sys.exit(f"FAIL {phase} {exc} | log={LOG}")
+
+
+if __name__ == "__main__":
+    main()

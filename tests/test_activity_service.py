@@ -1,5 +1,6 @@
-import pytest
 from typing import Any
+
+import pytest
 
 from core.errors import (
     ActivityTooOldError,

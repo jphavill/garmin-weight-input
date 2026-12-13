@@ -1,6 +1,10 @@
 from datetime import datetime, timedelta, timezone
 
-from services.activity_rules import extract_activity_type_key, is_hiking, is_within_hours
+from services.activity_rules import (
+    extract_activity_type_key,
+    is_hiking,
+    is_within_hours,
+)
 
 
 def test_extract_activity_type_from_name_key() -> None:

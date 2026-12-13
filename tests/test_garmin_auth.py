@@ -1,5 +1,6 @@
-import auth.garmin_auth as garmin_auth
 import pytest
+
+import auth.garmin_auth as garmin_auth
 from core.errors import GarminAuthError
 
 

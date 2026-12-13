@@ -5,9 +5,12 @@ from garminconnect import Garmin
 
 from core.errors import InvalidActivityTypeError
 from services.activity_payloads import derive_rucking_activity_title
-from services.activity_rules import extract_activity_type_key, is_hiking, is_within_hours
-from services.garmin_gateway import get_activity_details, get_latest_activity_summary
-from services.hike_to_ruck_service import convert_latest_hike_to_ruck
+from services.activity_rules import (
+    extract_activity_type_key,
+    is_hiking,
+    is_within_hours,
+)
+from services.garmin_gateway import get_latest_activity_summary
 
 
 def get_latest_activity(client: Garmin) -> dict[str, Any]:

@@ -1,0 +1,20 @@
+services:
+  garmin-weight-api:
+    build: .
+    image: ${GARMIN_IMAGE:?}
+    container_name: garmin-weight-api
+    ports:
+      - "${TAIL_IP:?}:${APP_PORT:?}:8002"
+    env_file:
+      - ${GARMIN_STATE:?}/.env
+    environment:
+      GARMIN_EMAIL: ""
+      GARMIN_PASSWORD: ""
+      TZ: America/Halifax
+    volumes:
+      - type: bind
+        source: ${GARMIN_STATE:?}/data
+        target: /app/data
+        bind:
+          create_host_path: false
+    restart: unless-stopped

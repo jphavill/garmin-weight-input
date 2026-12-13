@@ -3,6 +3,19 @@
 - Always activate the project virtual environment before running Python tooling:
   - `source .venv/bin/activate`
 
+## Routine project commands
+
+Run `make format-backend` to apply Ruff's safe fixes. Run `./scripts/flow test` for local release checks.
+Dev and prod releases use local checks on the Mac before contacting the deployment host.
+Use `make check-release RELEASE_ENV=prod` to run the production checks locally. Stage intended files, then use
+`./scripts/flow publish -m "message"` to commit and push, or
+`./scripts/flow release-dev -m "message"` to apply Ruff fixes, test locally, push, deploy to dev, and verify in Odin.
+Use `./scripts/flow deploy-dev <ref>` for a published commit. For verification alone,
+use `./scripts/flow verify dev <ref>` or `./scripts/flow verify prod <ref>`.
+Report the single result line. On failure, read the tail of the reported log.
+
+Keep generated credentials on their target host. Production releases require an explicit request and passing frontend and backend tests.
+
 ## Test validation
 
 - Use the test suite to validate changes after implementation.
@@ -16,7 +29,7 @@ From the repository root, activate `.venv` and run `make local` for FastAPI with
 Open http://127.0.0.1:18002/analytics/ for Angular, /docs for FastAPI and check `/health`.
 Use Node 22 and npm. Run `make frontend-dev` for live reload at http://127.0.0.1:4202/
 and `make check-release` for pytest, Vitest and a production build.
-The bouldering database is local SQLite. There is no managed remote preview.
+The bouldering database is local SQLite. Use make live-dev for remote previews and make deploy-dev REF=<commit> to return to a release. Keep credentials, data and backups on their own hosts.
 API calls can modify the real Garmin account. Use mocks for tests.
 
 Keep the launcher running while editing. Use `make local-status` to check readiness and

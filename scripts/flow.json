@@ -1,0 +1,5 @@
+{
+  "backend_path": "*.py",
+  "health_path": "/health",
+  "health_response": {"status": "healthy"}
+}
