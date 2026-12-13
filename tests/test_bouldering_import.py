@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 import pytest
 from alembic import command
@@ -10,22 +9,6 @@ from core.database import database
 from models.bouldering_db import climbs, issues, sessions
 from services.bouldering.parser import parse
 from services.bouldering.repository import import_activity
-
-
-@pytest.fixture
-def docs():
-    fixtures = Path(__file__).parent / "fixtures/bouldering"
-    return {
-        "activity": {
-            "activityId": 1,
-            "activityTypeDTO": {"typeKey": "bouldering"},
-            "summaryDTO": {
-                "startTimeGMT": "2026-11-02T01:00:00.0",
-                "elapsedDuration": 5157.911,
-            },
-        },
-        **{p.stem: json.loads(p.read_text()) for p in fixtures.glob("*.json")},
-    }
 
 
 def test_sample(docs):
@@ -89,7 +72,10 @@ def test_bad_attempt_still_checks_independent_fields(docs, missing, contradictio
     result = parse(1, docs)
     assert result.session is None
     assert result.issues[0]["field_path"] == f"splits[0].{missing}"
-    assert result.issues[-1]["field_path"] == f"splitSummaries[CLIMB_ACTIVE].{contradiction}"
+    assert (
+        result.issues[-1]["field_path"]
+        == f"splitSummaries[CLIMB_ACTIVE].{contradiction}"
+    )
 
 
 def test_bad_structure(docs):

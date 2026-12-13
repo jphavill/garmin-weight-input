@@ -1,11 +1,16 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 from garminconnect import Garmin
 
 from core.errors import GarminAuthError
 
-TOKEN_STORE_PATH = Path(os.getenv("TOKEN_STORE_PATH", "/app/data/garmin_tokens/garmin_tokens.json"))
+ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env")
+TOKEN_STORE_PATH = Path(
+    os.getenv("TOKEN_STORE_PATH", ROOT / "data/garmin_tokens/garmin_tokens.json")
+)
 
 
 def _normalize_tokenstore_path(path: Path) -> Path:
@@ -33,4 +38,6 @@ def get_garmin_client() -> Garmin:
         client.login(tokenstore)
         return client
     except Exception as exc:
-        raise GarminAuthError(f"Failed to authenticate with Garmin token store: {exc}") from exc
+        raise GarminAuthError(
+            f"Failed to authenticate with Garmin token store: {exc}"
+        ) from exc

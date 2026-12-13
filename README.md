@@ -192,3 +192,131 @@ Reprocessing a corrected activity clears its issues.
 
 This importer works without Garmin credentials. It does not schedule jobs
 or advance the live sync cursor.
+
+## Bouldering synchronization
+
+Apply the migration with `.venv/bin/python -m alembic upgrade head` after
+activating the project environment. For Docker, run the migration inside
+the rebuilt service using `docker compose run --rm garmin-weight-api alembic upgrade head`.
+Use the same database path for migration and runtime. The default data directory
+is already mounted by Compose.
+
+Set `BOULDERING_API_KEY` in the private .env file to a random secret (generate
+one locally with `openssl rand -hex 32`). To allow manual sync only, also set
+`BOULDERING_AUTO_SYNC=false`. Restart the API after configuration changes.
+Without a key, the two routes return 503 and automatic sync stays disabled.
+Existing routes keep their original access rules. Keep the key on the server
+and out of client-side code.
+
+While FastAPI runs, the scheduler checks every minute for a due incremental
+sync. The first check is due after startup, then six hours after the latest
+initial or incremental attempt. The worker reads Garmin and stores local
+archives in data/bouldering. It never updates Garmin activities.
+
+With BOULDERING_API_KEY exported in the shell, trigger and inspect a job locally.
+
+```bash
+url=http://127.0.0.1:18002/api/v1/bouldering/sync
+curl -H "X-API-Key: $BOULDERING_API_KEY" -X POST "$url"
+curl -H "X-API-Key: $BOULDERING_API_KEY" "$url/status"
+curl -H "X-API-Key: $BOULDERING_API_KEY" "$url/status?job_id=1"
+```
+
+POST returns HTTP 202 with a jobId. The optional JSON body selects a mode.
+Dates are inclusive in America/Halifax.
+
+| Mode | Date range | Behaviour |
+|---|---|---|
+| incremental (default) | Automatic | First 30 days, then last seven days or longer to cover gaps. Skips ready sessions. |
+| initial | Automatic | Scan the last 30 days and skip ready sessions. |
+| backfill | Explicit | Import missing sessions in 30-day windows. Repeat the same request to resume after interruption. |
+| force | Explicit | Download matching sessions again, including ready ones. |
+| full | Explicit | Force refresh and mark absent local sessions missing after a successful scan. Keep archives and rows. |
+
+For example, to backfill a month, send the following request.
+
+```bash
+curl -H "X-API-Key: $BOULDERING_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"mode":"backfill","start_date":"2026-10-01","end_date":"2026-10-31"}' "$url"
+```
+
+Only one sync runs at once. A concurrent request gets 409. Status includes the
+current window, counts, last success, and up to 50 redacted activity failures.
+A partial job retains successful imports. Inspect bouldering_issues for parser
+errors. A stale job becomes interrupted after 30 minutes without progress.
+Retry explicit jobs manually. Incremental jobs retry on the next scheduled poll.
+Transient calls get up to two retries. A Garmin throttle stops work and blocks
+new jobs with 429 for at least six hours, respecting longer Retry-After headers.
+
+## Bouldering analytics and review
+
+These GET routes share the sync API key and read local data only. Explore
+the response schemas and examples in [FastAPI docs](http://127.0.0.1:18002/docs).
+Use the **Authorize** button with the value of BOULDERING_API_KEY.
+
+| Path under /api/v1/bouldering | Result |
+|---|---|
+| /sessions | Newest matching sessions first. Use limit (1–200, default 50) and offset (default 0). |
+| /sessions/{activity_id} | Full session, summary and ordered attempts. Set include_climbs=false for summary only. |
+| /summary | Attempt totals, send rate, completed grades, average attempts and elapsed and active seconds. |
+| /trends | Session counts, durations, attempts and completed and failed counts per grade in each period. |
+| /grade-distribution | Counts and send rate by numeric V grade, in ascending order. |
+| /grade-progression | Completed sample size, maximum, mean, median, P75, P90 and sends at or above min_grade (default V5). |
+| /calendar | One heatmap value per local date for a required year. |
+| /metadata | Available history, observed grade and attempt fields, supported metrics and sync freshness. |
+| /review | Unresolved issues with source, field path and reason. Supports activity_id, limit and offset. |
+| /review/{issue_id} | Issue details and the associated private Garmin source document when available. |
+
+For example, with the key exported in your shell, request weekly trends and monthly progression.
+
+```bash
+base=http://127.0.0.1:18002/api/v1/bouldering
+curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/trends?start_date=2026-11-13&end_date=2026-12-12&granularity=week&grades=V4,V5,V6"
+curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/grade-progression?granularity=month&min_grade=V5"
+```
+
+The session list, summary, trends and grade routes accept inclusive start_date and end_date
+(YYYY-MM-DD), timezone (default America/Halifax), grades (comma-separated,
+VB counts as V0), and outcome (all, completed or failed). Session detail also
+accepts timezone. Without dates the API uses all matching history. Only ready
+sessions contribute. A reimport that preserves an earlier validated session
+leaves that version available while the newer issue awaits review.
+
+- Each session belongs to its local start date, even across midnight. Full
+  elapsed time is counted once per matching session. Active time sums only
+  matching attempts. Rests are excluded from attempt counts.
+- Send rates are fractions of all attempts in the selected grades before the
+  outcome filter. Counts reflect that filter. Completed grades include repeats.
+- Trends and progression accept day, week, month or year for granularity
+  (default month). Weeks start Monday. The period start labels the calendar
+  bucket, even when the query starts partway through it. Supply both dates
+  to get zero-filled periods across an empty range.
+- Grade averages and medians use numeric V indices. P75 and P90 use nearest
+  rank. Undefined grade statistics and rates with no attempts are omitted.
+- Review responses are private. The list includes scalar offending values
+  when available. Use the issue ID to inspect the source. Missing or unsafe
+  archive paths yield rawAvailable=false.
+
+### Calendar and data coverage
+
+```bash
+curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/calendar?year=2026&metric=total_attempts&grades=V4,V5"
+curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/metadata"
+```
+
+The calendar returns every day in the requested year (1900–2100), including
+February 29 in leap years. Choose completed_climbs (default), failed_climbs,
+total_attempts, session_count, duration_seconds or active_duration_seconds.
+The optional timezone, grades and outcome filters use the same rules as trends.
+
+A zero means no matching attempts in the local data. Check metadata before
+interpreting zeros outside the imported history as rest days. The history
+dates span the first and last ready sessions in the requested timezone.
+They do not guarantee every intervening date was synchronized.
+
+Metadata lists supported filters, metrics and scales even before the first
+import. Observed grades and field counts cover validated attempts only.
+Compare attemptsWithStartTime with totalAttempts to check timestamp coverage.
+The lastImportedAt timestamp reflects local imports, including offline runs.
+The sync section reports the latest Garmin job separately and stays idle
+until a job runs. Dates without supporting data are omitted.

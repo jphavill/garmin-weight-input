@@ -486,31 +486,31 @@ garmin-weight-input/
 
 ### Phase 3 — Sync lifecycle
 
-- [ ] Implement historical backfill with batched requests.
-- [ ] Implement idempotent upsert and incremental refresh.
-- [ ] Handle Garmin failures, retries, and partial activity failures.
-- [ ] Add `POST /sync` and `GET /sync/status`.
-- [ ] Test updated activities, repeated syncs, and transactional rollback.
+- [x] Implement historical backfill with batched requests.
+- [x] Implement idempotent upsert and incremental refresh.
+- [x] Handle Garmin failures, retries, and partial activity failures.
+- [x] Add `POST /sync` and `GET /sync/status`.
+- [x] Test updated activities, repeated syncs, and transactional rollback.
 
 **Deliverable:** Local climbing history stays synchronized.
 
 ### Phase 4 — Core read API
 
-- [ ] Implement `GET /sessions` and `GET /sessions/{activity_id}`.
-- [ ] Implement `GET /summary`.
-- [ ] Implement `GET /trends` for day/week/month/year.
-- [ ] Implement `GET /grade-distribution` and the separate review endpoints.
-- [ ] Implement `GET /grade-progression` with max, average, median, P75/P90, thresholds.
-- [ ] Validate date boundaries, empty time buckets, filters, and sums.
-- [ ] Add response examples to generated OpenAPI docs.
+- [x] Implement `GET /sessions` and `GET /sessions/{activity_id}`.
+- [x] Implement `GET /summary`.
+- [x] Implement `GET /trends` for day/week/month/year.
+- [x] Implement `GET /grade-distribution` and the separate review endpoints.
+- [x] Implement `GET /grade-progression` with max, average, median, P75/P90, thresholds.
+- [x] Validate date boundaries, empty time buckets, filters, and sums.
+- [x] Add response examples to generated OpenAPI docs.
 
 **Deliverable:** Ready for first frontend dashboards.
 
 ### Phase 5 — Advanced analytics
 
-- [ ] Implement `GET /calendar` with zero-filled days.
-- [ ] Add `GET /metadata` for source capabilities, scales, and date coverage.
-- [ ] Test sparse history and periods without graded climbs.
+- [x] Implement `GET /calendar` with zero-filled days.
+- [x] Add `GET /metadata` for source capabilities, scales, and date coverage.
+- [x] Test sparse history and periods without graded climbs.
 
 **Deliverable:** Longer-term difficulty and consistency analytics.
 
@@ -576,4 +576,4 @@ Use fixture-driven tests for Garmin parsing. Mock Garmin in all API, sync, and a
 
 Prioritize historical import, robust parsing and normalization, persistent sessions/climbs, and the core read endpoints including grade progression and review. These provide nearly all the data needed for the first dashboard. Add the calendar afterward.
 
-**Next step** — Phase 3 incremental sync and job status. Phase 2 imports existing collector runs offline.
+**Next step** — Phase 6 production integration. See README.md for the authenticated sync, analytics, calendar, metadata and review routes.

@@ -68,4 +68,6 @@ sync_state = Table(
     Column("status", String, nullable=False),
     Column("activities_processed", Integer, nullable=False),
     Column("error_message", String),
+    Column("progress", JSON),
+    Column("updated_at", String),
 )

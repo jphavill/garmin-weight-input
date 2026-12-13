@@ -10,14 +10,30 @@ from collect_bouldering import collect
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr("collect_bouldering.time.sleep", lambda _: None)
-    api = Mock(spec=["get_activities_by_date", "get_activity", "get_activity_splits",
-                     "get_activity_typed_splits", "get_activity_split_summaries"])
-    api.get_activities_by_date.return_value = [
-        {"activityId": i, "activityType": {"typeKey": kind}}
-        for i, kind in enumerate(["running", "bouldering", "bouldering"])
-    ]
-    for method in (api.get_activity, api.get_activity_splits, api.get_activity_typed_splits,
-                   api.get_activity_split_summaries):
+    api = Mock(
+        spec=[
+            "connectapi",
+            "garmin_connect_activities",
+            "get_activity",
+            "get_activity_splits",
+            "get_activity_typed_splits",
+            "get_activity_split_summaries",
+        ]
+    )
+    api.connectapi.side_effect = lambda path, params: (
+        []
+        if params["start"] != "0"
+        else [
+            {"activityId": i, "activityType": {"typeKey": kind}}
+            for i, kind in enumerate(["running", "bouldering", "bouldering"])
+        ]
+    )
+    for method in (
+        api.get_activity,
+        api.get_activity_splits,
+        api.get_activity_typed_splits,
+        api.get_activity_split_summaries,
+    ):
         method.return_value = {"raw": [0, None]}
     return api
 
@@ -27,7 +43,12 @@ TODAY = date(2026, 1, 5)
 
 def test_list_and_limit(client, tmp_path):
     collect(client, tmp_path, TODAY, list_only=True)
-    client.get_activities_by_date.assert_called_once_with("2025-12-07", "2026-01-05")
+    assert client.connectapi.call_args_list[0].kwargs["params"] == {
+        "startDate": "2025-12-07",
+        "endDate": "2026-01-05",
+        "start": "0",
+        "limit": "20",
+    }
     with pytest.raises(ValueError):
         collect(client, tmp_path, TODAY, selected=["0"])
     assert not list(tmp_path.iterdir())
