@@ -1,16 +1,14 @@
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 from garminconnect import Garmin
 
+from auth.session import protect_refresh, token_path
 from core.errors import GarminAuthError
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
-TOKEN_STORE_PATH = Path(
-    os.getenv("TOKEN_STORE_PATH", ROOT / "data/garmin_tokens/garmin_tokens.json")
-)
+TOKEN_STORE_PATH = token_path(ROOT)
 
 
 def _normalize_tokenstore_path(path: Path) -> Path:
@@ -27,7 +25,7 @@ def _resolve_tokenstore_path() -> Path:
     raise GarminAuthError(
         "Garmin token file not found at "
         + str(candidate)
-        + ". Run init_auth.py first or set TOKEN_STORE_PATH."
+        + ". Run make auth-init on the MacBook or set TOKEN_STORE_PATH."
     )
 
 
@@ -35,9 +33,11 @@ def get_garmin_client() -> Garmin:
     tokenstore = str(_resolve_tokenstore_path())
     try:
         client = Garmin()
+        if hasattr(client, "client"):
+            protect_refresh(client, Path(tokenstore))
         client.login(tokenstore)
         return client
     except Exception as exc:
         raise GarminAuthError(
-            f"Failed to authenticate with Garmin token store: {exc}"
+            "Failed to authenticate with Garmin token store"
         ) from exc

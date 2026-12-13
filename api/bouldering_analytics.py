@@ -37,8 +37,8 @@ def timezone_info(timezone: Annotated[str, Query(max_length=100)] = "America/Hal
 
 def grade_index(value):
     if not re.fullmatch(r"V(B|0|[1-9][0-9]?)", value):
-        raise HTTPException(422, "Expected V grades such as V0,V4,V5")
-    return 0 if value == "VB" else int(value[1:])
+        raise HTTPException(422, "Expected V grades such as V1,V4,V5")
+    return 1 if value in ("VB", "V0") else int(value[1:])
 
 
 Zone = Annotated[ZoneInfo, Depends(timezone_info)]

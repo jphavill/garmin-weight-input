@@ -26,3 +26,8 @@ test-backend:
 
 test: test-backend test-frontend
 check-release: test frontend
+
+.PHONY: auth-status auth-init auth-refresh auth-reauth
+auth-status auth-init auth-refresh auth-reauth: export ENV ?= all
+auth-status auth-init auth-refresh auth-reauth:
+	@. .venv/bin/activate && python -m auth.manage $(@:auth-%=%) --env "$$ENV"

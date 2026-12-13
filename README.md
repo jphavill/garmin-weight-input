@@ -4,7 +4,7 @@ FastAPI service for Garmin weight logging, hike-to-ruck conversion, shoe wear an
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and add your Garmin credentials:
+1. On the MacBook, copy `.env.example` to `.env` and add your Garmin credentials:
    ```bash
    cp -n .env.example .env
    # Edit .env with your GARMIN_EMAIL and GARMIN_PASSWORD
@@ -14,9 +14,9 @@ FastAPI service for Garmin weight logging, hike-to-ruck conversion, shoe wear an
    ```bash
    source .venv/bin/activate
    .venv/bin/python -m pip install -r requirements.txt
-   .venv/bin/python init_auth.py
+   make auth-init ENV=local
    ```
-   - `init_auth.py` uses `python-garminconnect` mobile SSO auth and may prompt for MFA.
+   - Initial login uses `python-garminconnect` mobile SSO auth and may prompt for MFA.
    - Tokens are stored at `data/garmin_tokens/garmin_tokens.json`.
    - Optional override: set `TOKEN_STORE_PATH` in `.env`.
 
@@ -39,7 +39,7 @@ Open [Crux](http://127.0.0.1:18002/analytics/). The dashboard opens directly.
 The dashboard and API rely on your private network for access. Anyone who
 can reach the server can read analytics and raw review records, start syncs,
 and use the existing Garmin write routes. Only the server talks to Garmin,
-using the session saved by `init_auth.py`. Compose serves
+using the session saved by `make auth-init ENV=local`. Compose serves
 the same dashboard at [port 8002](http://127.0.0.1:8002/analytics/).
 Keep access private. The existing API docs remain at `/docs`.
 
@@ -171,9 +171,8 @@ curl http://localhost:8002/health
 
 ## Read-only bouldering diagnostics
 
-From the project root, use the same local login as init_auth.py. If the stored
-session is missing or rejected, run `.venv/bin/python init_auth.py` after
-activation and complete MFA locally. Pause if Garmin rate-limits login.
+After activation, use `make auth-init ENV=local` for a missing session or
+`make auth-reauth ENV=local` for a rejected session. Complete MFA locally. Pause if Garmin rate-limits login.
 
 ```bash
 source .venv/bin/activate
@@ -231,7 +230,7 @@ activating the project environment. Docker applies migrations automatically at s
 Use the same database path for migration and runtime. The default data directory
 is already mounted by Compose.
 
-Manual and scheduled sync both use the Garmin session stored by `init_auth.py`.
+Manual and scheduled sync both use the Garmin session stored by `make auth-init`.
 To allow manual sync only, set `BOULDERING_AUTO_SYNC=false` and restart the
 server. Local analytics remain available when the Garmin session expires.
 
@@ -303,11 +302,16 @@ curl "$base/grade-progression?granularity=month&min_grade=V5"
 
 The session list, summary, trends and grade routes accept inclusive start_date and end_date
 (YYYY-MM-DD), timezone (default America/Halifax), grades (comma-separated,
-VB counts as V0), and outcome (all, completed or failed). Session detail also
+VB, V0 and V1 all select the combined V1 category), and outcome (all, completed or failed). Session detail also
 accepts timezone. Without dates the API uses all matching history. Only ready
 sessions contribute. A reimport that preserves an earlier validated session
 leaves that version available while the newer issue awaits review.
 
+- Analytics group VB, V0 and V1 as V1 when reading SQLite. This includes
+  averages, charts and session details. Refresh the dashboard after updating
+  the API to apply the rule to all history. The original grade remains in
+  `gradeRaw`. Changes to how attempts are parsed or stored may require
+  reprocessing the affected archives with the offline importer above.
 - Each session belongs to its local start date, even across midnight. Full
   elapsed time is counted once per matching session. Active time sums only
   matching attempts. Rests are excluded from attempt counts.
@@ -347,12 +351,50 @@ The lastImportedAt timestamp reflects local imports, including offline runs.
 The sync section reports the latest Garmin job separately and stays idle
 until a job runs. Dates without supporting data are omitted.
 
+## Manage Garmin sessions from the MacBook
+
+Activate the project venv and run these commands from the repository root.
+Omitting ENV selects local, dev and prod in order. Each target reports
+independently. A missing configuration or failed operation returns nonzero.
+
+| Command | Effect |
+| --- | --- |
+| `make auth-status` | Check each session against Garmin and renew expiring tokens as needed |
+| `make auth-init ENV=dev` | Provision a missing session, skipping an existing file |
+| `make auth-refresh` | Force refresh and verify each session without rebuilding or restarting |
+| `make auth-reauth ENV=prod` | Replace one rejected session after a fresh login and possible MFA |
+
+Use a private MacBook `.env` (mode 600). Configure separate trusted SSH
+aliases with key authentication, known host keys and noninteractive Docker
+access. Dev defaults to `GARMIN_DEV_SSH=d`. Set `GARMIN_PROD_SSH` only after
+confirming the production host. Override `GARMIN_DEV_CONTAINER` or
+`GARMIN_PROD_CONTAINER` if the name differs from `garmin-weight-api`.
+Each alias/container pair must refer to a distinct session store.
+
+Start the remote Linux container with a persistent bind mount at `/app/data`
+and a server-specific .env without login credentials. The helper runs via
+SSH and Docker exec using the installed garminconnect 0.3.2. Fresh login
+runs once per target on the MacBook. Only session data travels over SSH
+stdin. The helper verifies it before replacing the target file. Renewals
+stay on the target and save rotated tokens immediately. The default file
+is `data/garmin_tokens/garmin_tokens.json`. A remote TOKEN_STORE_PATH must
+stay under /app/data. Keep the mount intact during upgrades. Older images
+lack the application-side refresh lock, so avoid concurrent syncs during
+manual renewal until the updated app is installed.
+
+The MacBook's Codex schedule runs `make auth-status` daily at 08:00 Halifax
+time while the device is available. Manage it in Scheduled on this device.
+The schedule is independent of Docker and isn't installed by cloning this
+repo. If a check fails, verify SSH connectivity, container state, storage
+and Garmin availability before starting a new login. A healthy /health
+response alone doesn't verify authentication.
+
 ## Docker deployment
 
 The homelab registry treats Garmin as local-only. These commands run on the
 current Docker host. No remote deployment is required.
 
-1. Create the local token store as described above. For a new setup, create
+1. For local Docker, create the local token store as described above. For remote Docker, provision after startup from the MacBook. For a new setup, create
    the virtual environment first with `python3.11 -m venv .venv` or use a newer
    Python. Keep .env and data/ private. Stop other sync workers sharing the
    same database before switching between the local launcher and Docker.

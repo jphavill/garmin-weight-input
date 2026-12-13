@@ -28,3 +28,25 @@ Implement shared development behavior in `~/homelab-platform`. For changes to fi
 update the canonical `fullstack-app-template` and add a versioned migration in `homelab-platform/upgrades.py`.
 From the platform directory, check `./appctl template-status` and preview `./appctl upgrade --all --dry-run`
 before applying upgrades. Preserve project-specific commands and release checks.
+
+## Garmin authentication
+
+- Manage independent local, dev and prod sessions from the MacBook. Activate
+  the venv first. Use `make auth-status` for all targets or append `ENV=dev`,
+  `ENV=prod` or `ENV=local` to any auth command. These commands contact live
+  Garmin. Mock Garmin and SSH in tests.
+- `make auth-init` provisions missing sessions only. `make auth-refresh`
+  forces renewal using each environment's own refresh token. After confirmed
+  rejection, use `make auth-reauth ENV=dev` (or the affected environment).
+  Fresh logins and MFA happen interactively on the MacBook only.
+- Keep GARMIN_EMAIL and GARMIN_PASSWORD in the MacBook's private .env only.
+  Use GARMIN_DEV_SSH (default d) and GARMIN_PROD_SSH (explicit verified alias)
+  with optional GARMIN_DEV_CONTAINER and GARMIN_PROD_CONTAINER overrides.
+  Never guess a production target. See README for remote prerequisites.
+- Preserve ./data mounted at /app/data across deployments. Never copy a shared
+  refresh token across environments, sync the entire data directory, log
+  credentials, or run login as a deploy step. Use auth/session.py for locked
+  atomic writes. Review its private client hooks when upgrading garminconnect.
+- A device-local Codex check runs `make auth-status` daily at 08:00 Halifax
+  time. Status can renew expiring tokens. Investigate SSH, mount, and provider
+  errors before replacing sessions. Never automate MFA or forced reauth.

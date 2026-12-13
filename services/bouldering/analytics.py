@@ -7,13 +7,19 @@ from itertools import groupby
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import case, func, literal, select
 
 from models.bouldering_db import climbs, issues, sessions
 from services.bouldering import jobs
 
 Granularity = Literal["day", "week", "month", "year"]
 Outcome = Literal["all", "completed", "failed"]
+
+
+# Garmin VB and V0 both have stored index 0. Keep the source grades intact.
+analytics_grade = case(
+    (climbs.c.grade_index == 0, 1), else_=climbs.c.grade_index
+).label("grade_index")
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ def grouped_rows(conn, filters):
             s.activity_id,
             s.started_at,
             s.duration_seconds,
-            c.grade_index,
+            analytics_grade,
             c.outcome,
             func.count().label("attempts"),
             func.sum(c.duration_seconds).label("active"),
@@ -51,8 +57,8 @@ def grouped_rows(conn, filters):
             s.started_at < midnight(filters.end + timedelta(days=1), filters.zone)
         )
     if filters.grades:
-        query = query.where(c.grade_index.in_(filters.grades))
-    query = query.group_by(s.activity_id, c.grade_index, c.outcome).order_by(
+        query = query.where(analytics_grade.in_(filters.grades))
+    query = query.group_by(s.activity_id, analytics_grade, c.outcome).order_by(
         s.started_at.desc(), s.activity_id.desc()
     )
     return conn.execute(query).all()
@@ -185,7 +191,7 @@ def session_detail(conn, activity_id, zone, include_climbs):
             s.activity_name,
             s.duration_seconds,
             s.activity_id,
-            c.grade_index,
+            analytics_grade,
             c.outcome,
             c.duration_seconds.label("active"),
             c.split_index,
@@ -335,7 +341,7 @@ def metadata(conn, zone):
         .where(s.sync_status == "ready")
     ).one()
     observed = conn.execute(
-        select(c.grade_system, c.grade_index)
+        select(c.grade_system, analytics_grade)
         .select_from(ready)
         .where(s.sync_status == "ready")
         .distinct()

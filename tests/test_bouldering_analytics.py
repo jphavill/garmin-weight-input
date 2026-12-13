@@ -71,7 +71,7 @@ def test_sessions(client):
     assert [c["sequence"] for c in first["climbs"]] == [1, 2, 3, 4, 5]
     assert [c["splitIndex"] for c in first["climbs"]] == [0, 2, 4, 6, 8]
     assert first["climbs"][0]["gradeRaw"] == "VB"
-    assert first["climbs"][0]["grade"] == "V0"
+    assert first["climbs"][0]["grade"] == "V1"
     assert "climbs" not in get(client, "sessions/1", include_climbs=False)
     assert "highestCompletedGrade" not in get(client, "sessions/3")["summary"]
     for key in (4, 5, 999):
@@ -83,7 +83,7 @@ def test_summary_and_distribution(client):
     assert totals["totalAttempts"] == 9
     assert totals["completedClimbs"] == 6
     assert totals["failedClimbs"] == 3
-    assert totals["averageCompletedGrade"] == 3.3333
+    assert totals["averageCompletedGrade"] == 3.5
     assert totals["averageAttemptsPerSession"] == 3
     assert totals["highestCompletedGrade"] == "V6"
     assert totals["sendRate"] == 0.6667
@@ -91,10 +91,27 @@ def test_summary_and_distribution(client):
     assert totals["activeDurationSeconds"] == 20.7
     grades = get(client, "grade-distribution")["grades"]
     assert sum(g["totalAttempts"] for g in grades) == 9
-    assert [g["gradeIndex"] for g in grades] == [0, 2, 4, 5, 6]
+    assert [g["gradeIndex"] for g in grades] == [1, 2, 4, 5, 6]
     assert grades[2]["sendRate"] == 0.75
     assert grades[3]["sendRate"] == 0
     assert get(client, "summary", grades="V0,VB")["totalAttempts"] == 1
+
+
+def test_beginner_grades_share_one_bucket(client):
+    with app.state.bouldering.begin() as conn:
+        for split, raw, index in [(10, "V0", 0), (12, "V1", 1)]:
+            conn.execute(
+                insert(climbs).values(
+                    activity_id=1, split_index=split, grade_raw=raw,
+                    grade_index=index, grade_system="VERMIN", outcome="failed",
+                    duration_seconds=2,
+                )
+            )
+    for grades in ("VB", "V0", "V1", "VB,V0,V1"):
+        bucket, = get(client, "grade-distribution", grades=grades)["grades"]
+        assert bucket["grade"] == "V1"
+        assert bucket["totalAttempts"] == 3
+        assert bucket["sendRate"] == 0.3333
 
 
 def test_rates_before_outcome_filters(client):
@@ -368,7 +385,7 @@ def test_metadata_observed_and_supported(client):
     assert info["history"]["attemptsWithOutcomes"] == 9
     assert info["history"]["attemptsWithStartTime"] == 0
     assert info["capabilities"]["hasClimbStartTimes"] is False
-    assert info["grades"] == ["V0", "V2", "V4", "V5", "V6"]
+    assert info["grades"] == ["V1", "V2", "V4", "V5", "V6"]
     assert info["gradeScales"] == info["observedGradeScales"] == ["VERMIN"]
     assert "grades" in info["filters"]
     assert "total_attempts" in info["calendarMetrics"]
