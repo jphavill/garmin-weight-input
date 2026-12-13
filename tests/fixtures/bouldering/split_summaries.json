@@ -1,0 +1,22 @@
+{
+  "activityId": 1,
+  "splitSummaries": [
+    {
+      "splitType": "CLIMB_ACTIVE",
+      "noOfSplits": 15,
+      "duration": 606.555,
+      "numClimbsAttempted": 3,
+      "numClimbsCompleted": 12,
+      "maxGradeValue": {
+        "sortOrder": 7,
+        "valueKey": "V6",
+        "scale": "VERMIN"
+      }
+    },
+    {
+      "splitType": "CLIMB_REST",
+      "noOfSplits": 15,
+      "duration": 4551.06
+    }
+  ]
+}

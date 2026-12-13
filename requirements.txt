@@ -4,3 +4,6 @@ garminconnect==0.3.2
 python-dotenv
 pytest
 httpx
+SQLAlchemy>=2.0,<2.1
+alembic>=1.14,<2
+pydantic>=2,<3

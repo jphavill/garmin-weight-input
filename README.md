@@ -29,7 +29,7 @@ FastAPI service to log weight to Garmin Connect and convert recent hikes to ruck
 ## Running tests
 
 ```bash
-source /Users/jphavill/Documents/github/garmin-weight-input/.venv/bin/activate
+source .venv/bin/activate
 pytest -q
 ```
 
@@ -137,3 +137,58 @@ curl http://localhost:8002/health
    - Headers: `Content-Type: application/json`
    - Request Body: JSON Dictionary with `weight`
 4. Use "Ask for Input" action to get weight from user
+
+## Read-only bouldering diagnostics
+
+From the project root, use the same local login as init_auth.py. If the stored
+session is missing or rejected, run `.venv/bin/python init_auth.py` after
+activation and complete MFA locally. Pause if Garmin rate-limits login.
+
+```bash
+source .venv/bin/activate
+.venv/bin/python collect_bouldering.py --list
+.venv/bin/python collect_bouldering.py
+```
+
+The default collects all bouldering sessions in the last 30 Halifax dates,
+including today. To sample specific listed sessions, append `--id 123 --id 456`
+with real IDs. The collector reads the date range and filters locally on
+the provisional Garmin type key `bouldering`. If no sessions appear, verify
+the type key before interpreting the result.
+
+Each run saves a separate private directory under `data/bouldering/` with
+the listing entry, typed splits, activity, split summaries and regular splits
+per activity. These files can include personal information. Keep them local
+and anonymize any test fixtures. No activities are modified. Authentication
+may refresh local tokens. Detail calls are sequential with a two-second pause.
+A request failure returns a nonzero exit code. Check errors.json in the run
+directory for failed detail requests. After throttling, wait before collecting
+remaining IDs. This diagnostic does not populate a database or run on a schedule.
+
+## Import a bouldering archive offline
+
+From the repository root, install dependencies and apply the database migration.
+Replace RUN_DIRECTORY with the directory printed by the collector.
+
+```bash
+source .venv/bin/activate
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python import_bouldering.py data/bouldering/RUN_DIRECTORY
+```
+
+The local database defaults to `data/bouldering.sqlite3`. Set `BOULDERING_DB`
+to the same file path for migration and import if overriding it. Keep the
+original archive directories in place. The database references those files
+by run name and activity ID. Timestamps are UTC and durations are seconds.
+
+Each activity commits independently. Reprocessing replaces its attempts
+atomically. A run exits nonzero if any activity needs attention. Inspect
+`bouldering_issues` for the archive, file, field path and reason. A rejected
+session has no new analytics rows. A review session retains independently
+valid attempts only. Use only ready sessions for complete session metrics.
+If there is a previous ready copy, a malformed import preserves that copy.
+Reprocessing a corrected activity clears its issues.
+
+This importer works without Garmin credentials. It does not schedule jobs
+or advance the live sync cursor.

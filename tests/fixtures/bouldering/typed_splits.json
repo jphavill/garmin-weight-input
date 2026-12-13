@@ -1,0 +1,245 @@
+{
+  "activityId": 1,
+  "splits": [
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 0,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 0,
+        "valueKey": "VB",
+        "scale": "VERMIN"
+      },
+      "duration": 103.106
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 1,
+      "duration": 16.532
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 2,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 2,
+        "valueKey": "V1",
+        "scale": "VERMIN"
+      },
+      "duration": 23.104
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 3,
+      "duration": 89.341
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 4,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 5,
+        "valueKey": "V4",
+        "scale": "VERMIN"
+      },
+      "duration": 40.033
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 5,
+      "duration": 29.53
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 6,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 5,
+        "valueKey": "V4",
+        "scale": "VERMIN"
+      },
+      "duration": 37.332
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 7,
+      "duration": 50.042
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 8,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 2,
+        "valueKey": "V1",
+        "scale": "VERMIN"
+      },
+      "duration": 33.9
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 9,
+      "duration": 25.575
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 10,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 4,
+        "valueKey": "V3",
+        "scale": "VERMIN"
+      },
+      "duration": 38.618
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 11,
+      "duration": 52.313
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 12,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 6,
+        "valueKey": "V5",
+        "scale": "VERMIN"
+      },
+      "duration": 41.378
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 13,
+      "duration": 162.402
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 14,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 5,
+        "valueKey": "V4",
+        "scale": "VERMIN"
+      },
+      "duration": 43.538
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 15,
+      "duration": 510.985
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 16,
+      "status": "CLIMB_ATTEMPTED",
+      "gradeValue": {
+        "sortOrder": 7,
+        "valueKey": "V6",
+        "scale": "VERMIN"
+      },
+      "duration": 19.41
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 17,
+      "duration": 86.267
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 18,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 5,
+        "valueKey": "V4",
+        "scale": "VERMIN"
+      },
+      "duration": 41.118
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 19,
+      "duration": 225.313
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 20,
+      "status": "CLIMB_ATTEMPTED",
+      "gradeValue": {
+        "sortOrder": 7,
+        "valueKey": "V6",
+        "scale": "VERMIN"
+      },
+      "duration": 30.955
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 21,
+      "duration": 181.349
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 22,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 7,
+        "valueKey": "V6",
+        "scale": "VERMIN"
+      },
+      "duration": 40.637
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 23,
+      "duration": 779.83
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 24,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 6,
+        "valueKey": "V5",
+        "scale": "VERMIN"
+      },
+      "duration": 39.389
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 25,
+      "duration": 463.381
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 26,
+      "status": "CLIMB_ATTEMPTED",
+      "gradeValue": {
+        "sortOrder": 7,
+        "valueKey": "V6",
+        "scale": "VERMIN"
+      },
+      "duration": 33.01
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 27,
+      "duration": 1109.938
+    },
+    {
+      "type": "CLIMB_ACTIVE",
+      "messageIndex": 28,
+      "status": "CLIMB_COMPLETED",
+      "gradeValue": {
+        "sortOrder": 7,
+        "valueKey": "V6",
+        "scale": "VERMIN"
+      },
+      "duration": 41.027
+    },
+    {
+      "type": "CLIMB_REST",
+      "messageIndex": 29,
+      "duration": 768.262
+    }
+  ]
+}
