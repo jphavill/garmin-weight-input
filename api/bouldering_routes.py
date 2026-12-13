@@ -19,6 +19,7 @@ from fastapi.security import APIKeyHeader
 from sqlalchemy.exc import OperationalError
 
 from api.bouldering_analytics import router as analytics_router
+from api.bouldering_cors import PREFIX
 from core.database import database
 from services.bouldering.jobs import Busy, CoolingDown, SyncRequest, reserve, status
 from services.bouldering.sync_service import run_job
@@ -85,7 +86,7 @@ def sync_engine(request: Request):
 
 
 router = APIRouter(
-    prefix="/api/v1/bouldering", tags=["Bouldering"], dependencies=[Depends(authorize)]
+    prefix=PREFIX, tags=["Bouldering"], dependencies=[Depends(authorize)]
 )
 
 

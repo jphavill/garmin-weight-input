@@ -7,7 +7,10 @@ services:
     env_file:
       - .env
     environment:
-      - TZ=America/Halifax
+      TZ: America/Halifax
     volumes:
-      - ./data:/app/data
+      # Persist the database, SQLite sidecar files, token store and private archives together.
+      - type: bind
+        source: ./data
+        target: /app/data
     restart: unless-stopped

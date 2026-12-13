@@ -1,4 +1,18 @@
-data/
-.env
-.venv/
-.git/
+# Only ship runtime sources. Keep credentials, databases and archives off the builder.
+**
+!requirements.txt
+!alembic.ini
+!app.py
+!init_auth.py
+!collect_bouldering.py
+!import_bouldering.py
+!api/
+!auth/
+!core/
+!models/
+!services/
+!migrations/
+**/__pycache__/
+**/*.pyc
+**/.DS_Store
+**/.env*

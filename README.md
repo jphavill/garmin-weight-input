@@ -1,30 +1,29 @@
 # Garmin Weight Input API
 
-FastAPI service to log weight to Garmin Connect and convert recent hikes to rucking.
+FastAPI service for Garmin weight logging, hike-to-ruck conversion, shoe wear and read-only bouldering analytics.
 
 ## Setup
 
 1. Copy `.env.example` to `.env` and add your Garmin credentials:
    ```bash
-   cp .env.example .env
+   cp -n .env.example .env
    # Edit .env with your GARMIN_EMAIL and GARMIN_PASSWORD
    ```
 
 2. Initial authentication (run this locally before starting the container):
    ```bash
-   pip install -r requirements.txt
-   python init_auth.py
+   source .venv/bin/activate
+   .venv/bin/python -m pip install -r requirements.txt
+   .venv/bin/python init_auth.py
    ```
    - `init_auth.py` uses `python-garminconnect` mobile SSO auth and may prompt for MFA.
    - Tokens are stored at `data/garmin_tokens/garmin_tokens.json`.
    - Optional override: set `TOKEN_STORE_PATH` in `.env`.
 
-3. Build and start the container:
-   ```bash
-   docker-compose up -d
-   ```
-
-4. Set your timezone in `docker-compose.yml` (default is UTC). Find your timezone at https://en.wikipedia.org/wiki/List_of_tz_database_time_zones and update the `TZ` environment variable.
+3. Configure bouldering if needed, then follow the [Docker deployment instructions](#docker-deployment).
+   For local Mac development run `make local` after activating the project environment.
+   The local API listens on 127.0.0.1:18002. Compose publishes port 8002.
+   The default timezone is America/Halifax.
 
 ## Running tests
 
@@ -196,15 +195,14 @@ or advance the live sync cursor.
 ## Bouldering synchronization
 
 Apply the migration with `.venv/bin/python -m alembic upgrade head` after
-activating the project environment. For Docker, run the migration inside
-the rebuilt service using `docker compose run --rm garmin-weight-api alembic upgrade head`.
+activating the project environment. Docker applies migrations automatically at startup when the API key is set.
 Use the same database path for migration and runtime. The default data directory
 is already mounted by Compose.
 
 Set `BOULDERING_API_KEY` in the private .env file to a random secret (generate
 one locally with `openssl rand -hex 32`). To allow manual sync only, also set
 `BOULDERING_AUTO_SYNC=false`. Restart the API after configuration changes.
-Without a key, the two routes return 503 and automatic sync stays disabled.
+Without a key, all bouldering routes return 503 and automatic sync stays disabled.
 Existing routes keep their original access rules. Keep the key on the server
 and out of client-side code.
 
@@ -320,3 +318,78 @@ Compare attemptsWithStartTime with totalAttempts to check timestamp coverage.
 The lastImportedAt timestamp reflects local imports, including offline runs.
 The sync section reports the latest Garmin job separately and stays idle
 until a job runs. Dates without supporting data are omitted.
+
+## Docker deployment
+
+The homelab registry treats Garmin as local-only. These commands run on the
+current Docker host. No remote deployment is required.
+
+1. Create the local token store as described above. For a new setup, create
+   the virtual environment first with `python3.11 -m venv .venv` or use a newer
+   Python. Keep .env and data/ private. Stop other sync workers sharing the
+   same database before switching between the local launcher and Docker.
+2. Set BOULDERING_API_KEY to a random secret. Start with
+   BOULDERING_AUTO_SYNC=false for a manual rollout. Leave the browser
+   allowlist empty unless direct cross-origin requests are needed.
+3. Use Docker Compose with support for `--wait`. Compose strips surrounding
+   quotes in .env. Single-quote values containing literal dollar signs to
+   prevent Compose interpolation. An empty `BOULDERING_API_KEY=""` disables
+   bouldering routes and automatic sync.
+4. On upgrades, stop the writer and take a private backup of the entire data/
+   directory before applying migrations. Protect that backup like the token
+   store. To roll back, stop the service and restore the matching image and
+   data snapshot together.
+
+```bash
+docker compose config --quiet
+docker compose up --build -d --wait
+curl -fsS http://127.0.0.1:8002/health
+curl -fsS -H "X-API-Key: $BOULDERING_API_KEY" http://127.0.0.1:8002/api/v1/bouldering/metadata
+```
+
+Export the key privately in the calling shell for the authenticated check.
+The health check covers the process. The metadata call also verifies API
+access and the schema. A fresh database can have zero sessions. Enable
+automatic sync when ready, then repeat the Compose up command to recreate
+the service with the new settings.
+
+Compose mounts ./data at /app/data. The database defaults to
+/app/data/bouldering.sqlite3. For a custom database, set `BOULDERING_DB`
+in .env to a container path under /app/data. This keeps SQLite sidecar files, migrations'
+version state, Garmin tokens and raw archives together across replacements.
+Use container paths for TOKEN_STORE_PATH, or leave it unset for the default.
+When the key is set the container runs Alembic before Uvicorn. A migration
+failure stops startup. Check service logs before retrying. Without the key
+the existing endpoints remain available without requiring a database.
+
+### Browser access
+
+BOULDERING_CORS_ORIGINS accepts a comma-separated list of exact HTTP(S)
+origins, for example `https://climb.example.org,http://localhost:4200`.
+Include the port when needed. Omit paths, trailing slashes and wildcards.
+Invalid configuration prevents startup. The default is same-origin only.
+The allowlist covers /api/v1/bouldering/ GET and POST requests with
+X-API-Key and Content-Type. Browser preflight is unauthenticated. Actual
+requests still require the key. Cookies are not enabled for cross-origin requests.
+
+Prefer a trusted backend proxy that injects the key server-side. Never embed
+a shared key in frontend assets. Compose retains the existing port mapping
+on all host interfaces. Keep port 8002 on a trusted network or restrict it
+with a firewall. The older write endpoints have no API-key requirement.
+CORS does not protect against direct network access.
+
+### Verify persistence without a Garmin login
+
+From the repository root with the virtual environment active, run the
+following on a local Docker host with Compose override-tag support.
+
+```bash
+docker build -t garmin-weight-input:phase6-check .
+.venv/bin/python scripts/check_container.py garmin-weight-input:phase6-check
+```
+
+The check uses a temporary Compose project, synthetic credentials, a private
+temporary bind mount, no published ports and no external networking. It checks
+startup migration, imports the sanitized 15-attempt fixture, verifies the
+authenticated summary after restart and forced recreation, then removes the
+temporary project. It never mounts your working data directory.

@@ -516,12 +516,12 @@ garmin-weight-input/
 
 ### Phase 6 — Production integration
 
-- [ ] Register new router without breaking existing endpoints.
-- [ ] Add persistent SQLite volume to Docker configuration.
-- [ ] Require authentication on new bouldering endpoints including review and sync. Preserve existing integrations.
-- [ ] Configure narrowly scoped CORS for frontend origin(s).
-- [ ] Verify container restarts preserve data.
-- [ ] Document configuration and example API requests.
+- [x] Register new router without breaking existing endpoints.
+- [x] Add persistent SQLite volume to Docker configuration.
+- [x] Require authentication on new bouldering endpoints including review and sync. Preserve existing integrations.
+- [x] Configure narrowly scoped CORS for frontend origin(s).
+- [x] Verify container restarts preserve data.
+- [x] Document configuration and example API requests.
 
 **Deliverable:** Deployable, documented backend API.
 
@@ -576,4 +576,4 @@ Use fixture-driven tests for Garmin parsing. Mock Garmin in all API, sync, and a
 
 Prioritize historical import, robust parsing and normalization, persistent sessions/climbs, and the core read endpoints including grade progression and review. These provide nearly all the data needed for the first dashboard. Add the calendar afterward.
 
-**Next step** — Phase 6 production integration. See README.md for the authenticated sync, analytics, calendar, metadata and review routes.
+**Implementation status** — Phases 1–6 implemented for the 30-day MVP. Container persistence verified locally with sanitized fixtures. Older activity formats still need validation before a historical rollout. See README.md for configuration and deployment.
