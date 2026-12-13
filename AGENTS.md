@@ -13,9 +13,11 @@
 ## Everyday development on the Mac
 
 From the repository root, activate `.venv` and run `make local` for FastAPI with automatic reload.
-Open http://127.0.0.1:18002/docs and check `/health`. Logs stream in the foreground.
-This API has no Angular frontend, local database or managed remote preview.
-Authenticated calls can modify the real Garmin account. Use mocks for tests.
+Open http://127.0.0.1:18002/analytics/ for Angular, /docs for FastAPI and check `/health`.
+Use Node 22 and npm. Run `make frontend-dev` for live reload at http://127.0.0.1:4202/
+and `make check-release` for pytest, Vitest and a production build.
+The bouldering database is local SQLite. There is no managed remote preview.
+API calls can modify the real Garmin account. Use mocks for tests.
 
 Keep the launcher running while editing. Use `make local-status` to check readiness and
 `make local-restart` after dependency or build configuration changes. Stop with Ctrl+C or `make local-stop`.

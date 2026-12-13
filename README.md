@@ -25,6 +25,38 @@ FastAPI service for Garmin weight logging, hike-to-ruck conversion, shoe wear an
    The local API listens on 127.0.0.1:18002. Compose publishes port 8002.
    The default timezone is America/Halifax.
 
+## Bouldering dashboard
+
+Apply the bouldering database migrations
+as described below. Use Node 22 and npm for local frontend builds.
+
+```bash
+source .venv/bin/activate
+make local
+```
+
+Open [Crux](http://127.0.0.1:18002/analytics/). The dashboard opens directly.
+The dashboard and API rely on your private network for access. Anyone who
+can reach the server can read analytics and raw review records, start syncs,
+and use the existing Garmin write routes. Only the server talks to Garmin,
+using the session saved by `init_auth.py`. Compose serves
+the same dashboard at [port 8002](http://127.0.0.1:8002/analytics/).
+Keep access private. The existing API docs remain at `/docs`.
+
+- `make local` and `make local-restart` build Angular before invoking the
+  homelab launcher. Use `make local-status`, `make local-logs` and `make local-stop`
+  to manage FastAPI. A standalone API without a frontend build still works.
+- For live Angular reload, run `make frontend-dev` in a second terminal and
+  open http://127.0.0.1:4202/. The development proxy uses the local API.
+  Run `make frontend` to refresh the bundle served by FastAPI.
+- `make test` runs pytest and Vitest. `make check-release` also compiles the dashboard.
+- The UI aggregates daily trends by Halifax date. History dates bound recorded
+  sessions. Empty dates cannot prove rest days. Period comparisons use recorded
+  totals and require two elapsed ranges inside the observed history.
+- Data management shows sync status and review summaries. Starting an
+  incremental sync contacts Garmin. Refresh after the job completes.
+  Set `BOULDERING_AUTO_SYNC=false` to disable the scheduled worker.
+
 ## Running tests
 
 ```bash
@@ -195,29 +227,26 @@ or advance the live sync cursor.
 ## Bouldering synchronization
 
 Apply the migration with `.venv/bin/python -m alembic upgrade head` after
-activating the project environment. Docker applies migrations automatically at startup when the API key is set.
+activating the project environment. Docker applies migrations automatically at startup.
 Use the same database path for migration and runtime. The default data directory
 is already mounted by Compose.
 
-Set `BOULDERING_API_KEY` in the private .env file to a random secret (generate
-one locally with `openssl rand -hex 32`). To allow manual sync only, also set
-`BOULDERING_AUTO_SYNC=false`. Restart the API after configuration changes.
-Without a key, all bouldering routes return 503 and automatic sync stays disabled.
-Existing routes keep their original access rules. Keep the key on the server
-and out of client-side code.
+Manual and scheduled sync both use the Garmin session stored by `init_auth.py`.
+To allow manual sync only, set `BOULDERING_AUTO_SYNC=false` and restart the
+server. Local analytics remain available when the Garmin session expires.
 
 While FastAPI runs, the scheduler checks every minute for a due incremental
 sync. The first check is due after startup, then six hours after the latest
 initial or incremental attempt. The worker reads Garmin and stores local
 archives in data/bouldering. It never updates Garmin activities.
 
-With BOULDERING_API_KEY exported in the shell, trigger and inspect a job locally.
+Trigger and inspect a job locally.
 
 ```bash
 url=http://127.0.0.1:18002/api/v1/bouldering/sync
-curl -H "X-API-Key: $BOULDERING_API_KEY" -X POST "$url"
-curl -H "X-API-Key: $BOULDERING_API_KEY" "$url/status"
-curl -H "X-API-Key: $BOULDERING_API_KEY" "$url/status?job_id=1"
+curl -X POST "$url"
+curl "$url/status"
+curl "$url/status?job_id=1"
 ```
 
 POST returns HTTP 202 with a jobId. The optional JSON body selects a mode.
@@ -234,7 +263,7 @@ Dates are inclusive in America/Halifax.
 For example, to backfill a month, send the following request.
 
 ```bash
-curl -H "X-API-Key: $BOULDERING_API_KEY" -H 'Content-Type: application/json' \
+curl -H 'Content-Type: application/json' \
   -d '{"mode":"backfill","start_date":"2026-10-01","end_date":"2026-10-31"}' "$url"
 ```
 
@@ -248,9 +277,8 @@ new jobs with 429 for at least six hours, respecting longer Retry-After headers.
 
 ## Bouldering analytics and review
 
-These GET routes share the sync API key and read local data only. Explore
+These GET routes read local data only. Explore
 the response schemas and examples in [FastAPI docs](http://127.0.0.1:18002/docs).
-Use the **Authorize** button with the value of BOULDERING_API_KEY.
 
 | Path under /api/v1/bouldering | Result |
 |---|---|
@@ -269,8 +297,8 @@ For example, with the key exported in your shell, request weekly trends and mont
 
 ```bash
 base=http://127.0.0.1:18002/api/v1/bouldering
-curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/trends?start_date=2026-11-13&end_date=2026-12-12&granularity=week&grades=V4,V5,V6"
-curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/grade-progression?granularity=month&min_grade=V5"
+curl "$base/trends?start_date=2026-11-13&end_date=2026-12-12&granularity=week&grades=V4,V5,V6"
+curl "$base/grade-progression?granularity=month&min_grade=V5"
 ```
 
 The session list, summary, trends and grade routes accept inclusive start_date and end_date
@@ -298,8 +326,8 @@ leaves that version available while the newer issue awaits review.
 ### Calendar and data coverage
 
 ```bash
-curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/calendar?year=2026&metric=total_attempts&grades=V4,V5"
-curl -H "X-API-Key: $BOULDERING_API_KEY" "$base/metadata"
+curl "$base/calendar?year=2026&metric=total_attempts&grades=V4,V5"
+curl "$base/metadata"
 ```
 
 The calendar returns every day in the requested year (1900–2100), including
@@ -328,13 +356,11 @@ current Docker host. No remote deployment is required.
    the virtual environment first with `python3.11 -m venv .venv` or use a newer
    Python. Keep .env and data/ private. Stop other sync workers sharing the
    same database before switching between the local launcher and Docker.
-2. Set BOULDERING_API_KEY to a random secret. Start with
-   BOULDERING_AUTO_SYNC=false for a manual rollout. Leave the browser
+2. For a manual rollout, set `BOULDERING_AUTO_SYNC=false`. Leave the browser
    allowlist empty unless direct cross-origin requests are needed.
 3. Use Docker Compose with support for `--wait`. Compose strips surrounding
    quotes in .env. Single-quote values containing literal dollar signs to
-   prevent Compose interpolation. An empty `BOULDERING_API_KEY=""` disables
-   bouldering routes and automatic sync.
+   prevent Compose interpolation.
 4. On upgrades, stop the writer and take a private backup of the entire data/
    directory before applying migrations. Protect that backup like the token
    store. To roll back, stop the service and restore the matching image and
@@ -344,10 +370,9 @@ current Docker host. No remote deployment is required.
 docker compose config --quiet
 docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8002/health
-curl -fsS -H "X-API-Key: $BOULDERING_API_KEY" http://127.0.0.1:8002/api/v1/bouldering/metadata
+curl -fsS http://127.0.0.1:8002/api/v1/bouldering/metadata
 ```
 
-Export the key privately in the calling shell for the authenticated check.
 The health check covers the process. The metadata call also verifies API
 access and the schema. A fresh database can have zero sessions. Enable
 automatic sync when ready, then repeat the Compose up command to recreate
@@ -358,9 +383,8 @@ Compose mounts ./data at /app/data. The database defaults to
 in .env to a container path under /app/data. This keeps SQLite sidecar files, migrations'
 version state, Garmin tokens and raw archives together across replacements.
 Use container paths for TOKEN_STORE_PATH, or leave it unset for the default.
-When the key is set the container runs Alembic before Uvicorn. A migration
-failure stops startup. Check service logs before retrying. Without the key
-the existing endpoints remain available without requiring a database.
+Compose runs Alembic before Uvicorn. A migration
+failure stops startup. Check service logs before retrying. The dashboard requires the local database.
 
 ### Browser access
 
@@ -368,15 +392,9 @@ BOULDERING_CORS_ORIGINS accepts a comma-separated list of exact HTTP(S)
 origins, for example `https://climb.example.org,http://localhost:4200`.
 Include the port when needed. Omit paths, trailing slashes and wildcards.
 Invalid configuration prevents startup. The default is same-origin only.
-The allowlist covers /api/v1/bouldering/ GET and POST requests with
-X-API-Key and Content-Type. Browser preflight is unauthenticated. Actual
-requests still require the key. Cookies are not enabled for cross-origin requests.
-
-Prefer a trusted backend proxy that injects the key server-side. Never embed
-a shared key in frontend assets. Compose retains the existing port mapping
-on all host interfaces. Keep port 8002 on a trusted network or restrict it
-with a firewall. The older write endpoints have no API-key requirement.
-CORS does not protect against direct network access.
+The allowlist applies only to GET and POST under /api/v1/bouldering/.
+Compose publishes port 8002 on all host interfaces. Restrict access to
+trusted devices at the network level. CORS does not limit direct access.
 
 ### Verify persistence without a Garmin login
 
@@ -388,8 +406,8 @@ docker build -t garmin-weight-input:phase6-check .
 .venv/bin/python scripts/check_container.py garmin-weight-input:phase6-check
 ```
 
-The check uses a temporary Compose project, synthetic credentials, a private
+The check uses a temporary Compose project, a private
 temporary bind mount, no published ports and no external networking. It checks
 startup migration, imports the sanitized 15-attempt fixture, verifies the
-authenticated summary after restart and forced recreation, then removes the
+summary after restart and forced recreation, then removes the
 temporary project. It never mounts your working data directory.

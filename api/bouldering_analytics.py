@@ -1,4 +1,4 @@
-"""Local analytics and review. Mounted inside the authenticated bouldering router."""
+"""Local analytics and review. Mounted inside the bouldering router."""
 
 import re
 from datetime import date

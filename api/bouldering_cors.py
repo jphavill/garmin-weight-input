@@ -1,4 +1,4 @@
-"""Apply browser access rules only to the authenticated bouldering namespace."""
+"""Apply browser access rules only to the bouldering namespace."""
 
 from urllib.parse import urlsplit
 
@@ -38,7 +38,7 @@ class BoulderingCORS:
             app,
             allow_origins=origins,
             allow_methods=["GET", "POST"],
-            allow_headers=["X-API-Key", "Content-Type"],
+            allow_headers=["Content-Type"],
             allow_credentials=False,
         )
 

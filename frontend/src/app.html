@@ -1,0 +1,604 @@
+<header>
+  <div class="wrap row">
+    <div class="brand">
+      <svg viewBox="0 0 44 40" width="38" aria-hidden="true">
+        <path
+          fill="#52dfc0"
+          d="M1 35 20 3l6 10-13 22zM18 35l12-20 13 20H32l-2-5-3 5z"
+        /></svg
+      >Crux
+    </div>
+    @if (meta) {
+      <nav>
+        @for (p of pages; track p) {
+          <button [class.on]="page === p" (click)="nav(p)">{{ p }}</button>
+        }
+      </nav>
+    } @else {
+      <span>Bouldering analytics</span>
+    }
+  </div>
+</header>
+<main class="wrap" [attr.aria-busy]="busy">
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+  @if (busy) {
+    <div class="loader" role="status">Loading…</div>
+  }
+  @if (!meta) {
+    @if (!busy) {
+      <button class="primary" (click)="load()">Retry</button>
+    }
+  } @else if (page === "Data management") {
+    <h1>{{ page }}</h1>
+    <article>
+      <h2>Garmin sync · {{ meta.sync.status }}</h2>
+      <p>
+        Last successful sync ·
+        {{ meta.sync.lastSuccessfulSync || "Unavailable" }}
+      </p>
+      <p>
+        Last local import · {{ meta.history.lastImportedAt || "Unavailable" }}
+      </p>
+      <p>
+        {{ meta.history.sessionCount }} recorded sessions ·
+        {{ meta.history.startDate || "—" }} – {{ meta.history.endDate || "—" }}
+      </p>
+      <div class="row">
+        <button (click)="load()" [disabled]="busy">Refresh data</button>
+        <button
+          class="primary"
+          (click)="sync()"
+          [disabled]="busy || meta.sync.status === 'running'"
+        >
+          Start incremental Garmin sync
+        </button>
+      </div>
+    </article>
+    <article>
+      <h2>Rejected records · {{ issues.length }}</h2>
+      <p>Excluded from analytics. Raw Garmin documents remain private.</p>
+      @for (i of issues; track i.issueId) {
+        <p>
+          #{{ i.issueId }} · Activity {{ i.activityId }} · {{ i.fieldPath }} ·
+          {{ i.reason }}
+        </p>
+      }
+    </article>
+  } @else if (detail) {
+    @let d = detail;
+    <button (click)="detail = undefined">← Sessions</button>
+    <h1>
+      {{ d.activityName || "Bouldering" }} ·
+      {{ d.startTime.slice(0, 16).replace("T", " ") }}
+    </h1>
+    <article>
+      {{ d.summary.totalAttempts }} attempts ·
+      {{ d.summary.completedClimbs }} completed ·
+      {{ fmt(100 * d.summary.sendRate) }}% · Best
+      {{ d.summary.highestCompletedGrade || "—" }}
+      <p>
+        {{ fmt(d.durationSeconds / 60) }} min elapsed ·
+        {{ fmt(d.summary.activeDurationSeconds / 60) }} min active
+      </p>
+      @if (
+        d.durationSeconds &&
+        d.durationSeconds >= d.summary.activeDurationSeconds
+      ) {
+        <div class="bar">
+          <div
+            [style.width.%]="
+              (100 * d.summary.activeDurationSeconds) / d.durationSeconds
+            "
+          ></div>
+        </div>
+        <small>Active / other elapsed time</small>
+      }
+    </article>
+    <trend [plot]="sequence" (pick)="highlight($event.index)" />
+    <article>
+      <h2>Attempt log</h2>
+      <table>
+        <tr>
+          <th>Order</th>
+          <th>Grade</th>
+          <th>Outcome</th>
+          <th>Seconds</th>
+        </tr>
+        @for (c of d.climbs; track c.sequence; let j = $index) {
+          <tr
+            [id]="'attempt' + j"
+            [class.mark]="selected === c.sequence"
+            (click)="highlight(j)"
+          >
+            <td>
+              <button>{{ c.sequence }}</button>
+            </td>
+            <td><i [style.background]="color(c.grade)"></i>{{ c.grade }}</td>
+            <td>{{ c.outcome }}</td>
+            <td>{{ fmt(c.durationSeconds) }}</td>
+          </tr>
+        }
+      </table>
+    </article>
+  } @else {
+    <div class="row">
+      <h1>{{ page }}</h1>
+      <small>America/Halifax</small
+      ><button class="push" (click)="load()" [disabled]="busy">
+        ↻ Refresh
+      </button>
+    </div>
+    <div class="row tools">
+      <div class="segments">
+        @for (p of presets; track p) {
+          <button [class.on]="preset === p" (click)="choose(p)">{{ p }}</button>
+        }
+      </div>
+      @if (preset === "Custom") {
+        <input
+          aria-label="Start"
+          type="date"
+          [(ngModel)]="from"
+          (change)="update()"
+        /><input
+          aria-label="End"
+          type="date"
+          [max]="now"
+          [(ngModel)]="to"
+          (change)="update()"
+        />
+      }
+      <label
+        >Group by
+        <select [(ngModel)]="unit" (change)="update()">
+          @for (u of ["day", "week", "month", "year"]; track u) {
+            <option>{{ u }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Compare
+        <select [(ngModel)]="compare" (change)="update()">
+          <option>Off</option>
+          <option>Previous period</option>
+          <option>Prior year</option>
+          <option>Custom end</option>
+        </select></label
+      >
+      @if (compare === "Custom end") {
+        <label
+          >Earlier period ending
+          <input
+            type="date"
+            [max]="from"
+            [(ngModel)]="compareEnd"
+            (change)="update()"
+        /></label>
+      }
+    </div>
+    <p>
+      {{ from }} – {{ to }} · Recorded history
+      {{ meta.history.startDate || "—" }} – {{ meta.history.endDate || "—" }} ·
+      Sync {{ meta.sync.status }}
+      @if (issues.length) {
+        <button (click)="nav(pages[4])">
+          {{ issues.length }} review issues
+        </button>
+      }
+    </p>
+    @if (!valid) {
+      <article>Choose ordered dates ending today or earlier.</article>
+    } @else if (
+      !summary.total ||
+      !meta.capabilities.hasGrades ||
+      !meta.capabilities.hasOutcomes
+    ) {
+      <article>
+        <h2>No graded attempts available in this range</h2>
+        <p>Try all history or check import status.</p>
+        <button (click)="choose('All')">All history</button>
+        <button (click)="nav(pages[4])">Data management</button>
+      </article>
+    } @else {
+      <small
+        >Recorded totals only. Zero means no matching records. Daily import
+        coverage is unverified. Edge periods and today may be partial.</small
+      >
+      @if (compare !== "Off") {
+        <p>
+          {{
+            previous
+              ? "Change from " +
+                previous.from +
+                " – " +
+                previous.to +
+                " · recorded totals only"
+              : "Comparison needs two elapsed ranges within recorded history."
+          }}
+        </p>
+        @for (item of normalized; track item) {
+          <small>{{ item }}</small
+          ><br />
+        }
+      }
+      @if (page === "Overview" || compare !== "Off") {
+        <div class="kpis">
+          @for (k of kpis; track $index; let j = $index) {
+            <article>
+              <small>{{ labels[j] }}</small
+              ><strong>{{ k }}</strong
+              >{{ delta[j] }}
+            </article>
+          }
+        </div>
+      }
+      @if (page === "Overview" || page === "Training") {
+        <trend
+          [plot]="volume"
+          (gradeChange)="toggle($event)"
+          (pick)="
+            jump(
+              buckets[$event.index],
+              breakdown === 'Grade' ? $event.key : '',
+              breakdown === 'Outcome' && $event.key ? $event.key : mode
+            )
+          "
+        >
+          <div class="row">
+            <select
+              aria-label="Outcome"
+              [(ngModel)]="mode"
+              (change)="restyle()"
+            >
+              @for (m of modes; track m) {
+                <option>{{ m }}</option>
+              }
+            </select>
+            <select
+              aria-label="Breakdown"
+              [(ngModel)]="breakdown"
+              (change)="restyle()"
+            >
+              <option>Grade</option>
+              <option>Outcome</option>
+            </select>
+            <div class="segments">
+              <button [class.on]="!share" (click)="share = false; restyle()">
+                Count</button
+              ><button [class.on]="share" (click)="share = true; restyle()">
+                Share
+              </button>
+            </div>
+            <label
+              ><input
+                type="checkbox"
+                [(ngModel)]="smooth"
+                (change)="restyle()"
+              />
+              Trailing 4 full periods</label
+            >
+          </div>
+          @if (!volume.series.length) {
+            <p>Select a grade to show attempts.</p>
+          }
+        </trend>
+      }
+      @if (page === "Overview" || page === "Performance") {
+        <div class="grid">
+          <trend
+            [plot]="progress"
+            (pick)="jump(buckets[$event.index], '', 'Completed')"
+          />
+          <trend
+            [plot]="rates"
+            (pick)="jump(buckets[$event.index], $event.key)"
+          >
+            <select
+              aria-label="Rate window"
+              [(ngModel)]="rateWindow"
+              (change)="makePlots()"
+            >
+              <option [ngValue]="0">Per period</option>
+              <option [ngValue]="30">Trailing 30 days</option>
+              <option [ngValue]="90">Trailing 90 days</option>
+            </select>
+            <small>Hollow points · fewer than 5 attempts</small></trend
+          >
+        </div>
+      }
+      @if (page === "Performance") {
+        <article>
+          <div class="row">
+            <h2>Difficulty distribution</h2>
+            <select
+              [(ngModel)]="heat"
+              aria-label="Heatmap metric"
+              (change)="restyle()"
+            >
+              @for (
+                m of [
+                  "Completed share",
+                  "Completed",
+                  "All attempts",
+                  "Send rate",
+                ];
+                track m
+              ) {
+                <option>{{ m }}</option>
+              }</select
+            ><small
+              >0 – {{ heatMax
+              }}{{
+                heat === "Send rate" || heat === "Completed share" ? "%" : ""
+              }}
+              · striped unavailable</small
+            >
+          </div>
+          <div class="scroll">
+            <table class="heat">
+              @for (g of grades.slice().reverse(); track g) {
+                <tr>
+                  <th>{{ g }}</th>
+                  @for (b of buckets; track b.from) {
+                    <td>
+                      <button
+                        [style.background]="shade(cell(b, g), heatMax)"
+                        [title]="
+                          b.from +
+                          ' ' +
+                          g +
+                          ' · ' +
+                          b.count(g, 'Completed') +
+                          ' sends / ' +
+                          b.count(g) +
+                          ' attempts · ' +
+                          b.sends +
+                          ' total sends'
+                        "
+                        (click)="
+                          jump(
+                            b,
+                            g,
+                            heat.startsWith('Completed')
+                              ? 'Completed'
+                              : 'All attempts'
+                          )
+                        "
+                      >
+                        {{ fmt(cell(b, g)) }}
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+              <tr>
+                <td></td>
+                @for (b of buckets; track b.from) {
+                  <th>{{ b.from }}</th>
+                }
+              </tr>
+            </table>
+          </div>
+        </article>
+        <div class="grid">
+          <trend [plot]="hard" (pick)="jump(buckets[$event.index])"
+            ><select
+              aria-label="Threshold metric"
+              [(ngModel)]="threshold"
+              (change)="makePlots()"
+            >
+              @for (
+                t of ["Completed", "Attempts", "Share", "Per session"];
+                track t
+              ) {
+                <option>{{ t }}</option>
+              }
+            </select></trend
+          >
+          <trend [plot]="difficulty" (pick)="jump(buckets[$event.index])" />
+        </div>
+        <details open>
+          <summary>Grade profiles & recorded milestones</summary>
+          <div class="grid">
+            <article>
+              <h2>Grade pyramid</h2>
+              <select
+                aria-label="Pyramid outcome"
+                [(ngModel)]="pyramid"
+                (change)="restyle()"
+              >
+                @for (m of modes; track m) {
+                  <option>{{ m }}</option>
+                }
+              </select>
+              @for (g of grades.slice().reverse(); track g) {
+                <button class="pyramid" (click)="profile = g; makePlots()">
+                  {{ g
+                  }}<span
+                    ><b
+                      [style.width.%]="(100 * summary.count(g, pyramid)) / peak"
+                      [style.background]="color(g)"
+                    ></b></span
+                  >{{ summary.count(g, pyramid) }}
+                </button>
+              }
+            </article>
+            <trend
+              [plot]="gradePlot"
+              (pick)="jump(buckets[$event.index], profile)"
+              ><button (click)="jump(summary, profile)">
+                {{ profile }} sessions →
+              </button>
+              <small
+                >First recorded send · {{ first(profile) }} · Rate
+                {{ fmt(summary.rate(profile))
+                }}{{ summary.count(profile) ? "%" : "" }}</small
+              ></trend
+            >
+          </div>
+          <trend [plot]="curve"
+            ><small>Use Compare to overlay a second period.</small></trend
+          >
+        </details>
+      }
+      @if (page === "Training") {
+        <div class="grid">
+          @for (p of training; track p.title) {
+            <trend [plot]="p" (pick)="jump(buckets[$event.index])" />
+          }
+        </div>
+        <trend
+          [plot]="history"
+          (gradeChange)="toggle($event)"
+          (pick)="jump(buckets[$event.index])"
+          ><small
+            >From zero at the start of the selected range · uses volume
+            filters</small
+          ></trend
+        >
+      }
+      @if (page === "Training" || page === "Overview") {
+        <article>
+          <div class="row">
+            <h2>Activity calendar</h2>
+            <select
+              aria-label="Calendar metric"
+              [(ngModel)]="calendar"
+              (change)="restyle()"
+            >
+              @for (
+                m of ["Attempts", "Completed", "Sessions", "Elapsed min"];
+                track m
+              ) {
+                <option>{{ m }}</option>
+              }</select
+            ><small
+              >Monday first · striped dates unverified · peak
+              {{ fmt(calendarMax) }}</small
+            >
+          </div>
+          <small>{{ from }} – {{ to }}</small>
+          <div class="calendar">
+            @for (b of calendarDays; track b.from; let j = $index) {
+              <button
+                [style.grid-row]="weekday(b.from) + 1"
+                [style.background]="
+                  shade(b.sessions ? dayValue(b) : null, calendarMax)
+                "
+                [title]="
+                  b.from +
+                  ' · ' +
+                  (b.sessions
+                    ? fmt(dayValue(b)) + ' ' + calendar
+                    : 'Unverified')
+                "
+                (click)="jump(b)"
+              >
+                {{ b.from.slice(-2) }}
+              </button>
+            }
+          </div>
+        </article>
+      }
+      @if (page === "Sessions") {
+        <div class="row tools">
+          <button (click)="nav('Sessions')">Clear filters</button>
+          @if (drill) {
+            <b>{{ drill.from }} – {{ drill.to }}</b>
+          }
+          <select
+            [disabled]="busy"
+            aria-label="Session grade"
+            [(ngModel)]="filterGrade"
+            (change)="match()"
+          >
+            <option value="">Any grade</option>
+            @for (g of grades; track g) {
+              <option>{{ g }}</option>
+            }
+          </select>
+          <select
+            [disabled]="busy"
+            aria-label="Session outcome"
+            [(ngModel)]="filterMode"
+            (change)="match()"
+          >
+            @for (m of modes; track m) {
+              <option>{{ m }}</option>
+            }
+          </select>
+          <select
+            aria-label="Sort sessions"
+            [(ngModel)]="sort"
+            (change)="filter()"
+          >
+            @for (m of ["Newest", "Oldest", "Duration", "Attempts"]; track m) {
+              <option>{{ m }}</option>
+            }
+          </select>
+        </div>
+        @if (dots.length) {
+          <trend [plot]="scatter" (pick)="open(dots[$event.index])"
+            ><small
+              >Full sessions · sessions without sends omitted</small
+            ></trend
+          >
+        }
+      }
+      @if (page === "Overview" || page === "Sessions") {
+        <article>
+          <div class="row">
+            <h2>
+              {{
+                page === "Overview"
+                  ? "Recent sessions"
+                  : "Matching sessions · " + filtered.length
+              }}
+            </h2>
+            @if (page === "Overview") {
+              <button class="push" (click)="nav('Sessions')">View all →</button>
+            }
+          </div>
+          <div class="scroll">
+            <table>
+              <tr>
+                <th>Local start</th>
+                <th>Elapsed min</th>
+                <th>Attempts</th>
+                <th>Completed</th>
+                <th>Send rate</th>
+                <th>Best</th>
+              </tr>
+              @for (
+                s of filtered.slice(
+                  0,
+                  page === "Overview" ? 5 : filtered.length
+                );
+                track s.activityId
+              ) {
+                <tr>
+                  <td>
+                    <button (click)="open(s)">
+                      {{ s.startTime.slice(0, 16).replace("T", " ") }} →
+                    </button>
+                  </td>
+                  <td>{{ fmt(s.durationSeconds / 60) }}</td>
+                  <td>{{ s.totalAttempts }}</td>
+                  <td>{{ s.completedClimbs }}</td>
+                  <td>{{ fmt(s.sendRate * 100) }}%</td>
+                  <td>{{ s.highestCompletedGrade || "—" }}</td>
+                </tr>
+              }
+            </table>
+          </div>
+          @if (!filtered.length) {
+            <p>No recorded sessions match these filters.</p>
+          }
+          <small>Full-session statistics</small>
+        </article>
+      }
+    }
+  }
+</main>

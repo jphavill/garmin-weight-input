@@ -12,11 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/bouldering"
 SERVICE = "garmin-weight-api"
 CHECK = """
-import json, os
-from urllib.request import Request,urlopen
+from urllib.request import urlopen
 url="http://127.0.0.1:8002/api/v1/bouldering/summary"
-request=Request(url,headers={"X-API-Key":os.environ["BOULDERING_API_KEY"]})
-with urlopen(request,timeout=3) as response:
+with urlopen(url,timeout=3) as response:
     print(response.read().decode())
 """
 
@@ -85,12 +83,9 @@ def verify(workdir, image):
         )
 
     def check_configuration():
-        env_file.write_text(
-            'BOULDERING_API_KEY=""\nBOULDERING_DB=/app/data/custom.sqlite3\n'
-        )
+        env_file.write_text("BOULDERING_DB=/app/data/custom.sqlite3\n")
         config = json.loads(compose("config", "--format", "json"))
         environment = config["services"][SERVICE]["environment"]
-        assert environment["BOULDERING_API_KEY"] == ""
         assert environment["BOULDERING_DB"] == "/app/data/custom.sqlite3"
 
     def check(count):
@@ -103,9 +98,7 @@ def verify(workdir, image):
 
     try:
         check_configuration()
-        env_file.write_text(
-            "BOULDERING_API_KEY=temporary-test-key\nBOULDERING_AUTO_SYNC=false\n"
-        )
+        env_file.write_text("BOULDERING_AUTO_SYNC=false\n")
         up()
         check(0)
         compose(

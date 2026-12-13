@@ -14,10 +14,9 @@ BASE = "/api/v1/bouldering"
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     monkeypatch.setenv("BOULDERING_DB", str(tmp_path / "analytics.db"))
-    monkeypatch.setenv("BOULDERING_API_KEY", "example")
     monkeypatch.setenv("BOULDERING_AUTO_SYNC", "false")
     monkeypatch.setattr(review, "DATA", tmp_path)
-    with TestClient(app, headers={"X-API-Key": "example"}) as client:
+    with TestClient(app) as client:
         engine = app.state.bouldering
         metadata.create_all(engine)
         with engine.begin() as conn:
@@ -219,9 +218,8 @@ def test_review(client, tmp_path):
     assert client.get(f"{BASE}/review/999").status_code == 404
 
 
-def test_auth_and_openapi_examples(client):
+def test_openapi_examples(client):
     paths = client.get("/openapi.json").json()["paths"]
-    client.headers.clear()
     for path in (
         "sessions",
         "sessions/{activity_id}",
@@ -235,9 +233,8 @@ def test_auth_and_openapi_examples(client):
         "review/{issue_id}",
     ):
         route = f"{BASE}/{path}"
-        assert client.get(route.format(activity_id=1, issue_id=1)).status_code == 401
         spec = paths[route]["get"]
-        assert spec["security"]
+        assert not spec.get("security")
         assert spec["responses"]["200"]["content"]["application/json"]["example"]
 
 

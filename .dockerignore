@@ -12,7 +12,15 @@
 !models/
 !services/
 !migrations/
+!frontend/package*.json
+!frontend/angular.json
+!frontend/tsconfig*.json
+!frontend/src/
 **/__pycache__/
 **/*.pyc
 **/.DS_Store
 **/.env*
+!frontend/package*.json
+!frontend/angular.json
+!frontend/tsconfig*.json
+!frontend/src/

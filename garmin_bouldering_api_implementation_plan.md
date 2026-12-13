@@ -331,7 +331,7 @@ Support initial historical backfill, incremental refresh, and force-refresh of o
 
 ### Separate review section
 
-Expose authenticated GET `/review` and `/review/{issue_id}` under the same namespace. List activity ID, split index where available, source, JSON field path, offending value and parsing reason. Detail provides the private raw Garmin data. Restrict lookup to stored issue IDs. Keep raw payloads out of logs and regular responses.
+Expose GET `/review` and `/review/{issue_id}` under the same namespace. List activity ID, split index where available, source, JSON field path, offending value and parsing reason. Detail provides the private raw Garmin data. Restrict lookup to stored issue IDs. Keep raw payloads out of logs and regular responses.
 
 Store issues separately from valid climbs, linked to a versioned raw archive. Exclude malformed climbs from every chart and normal response. Preserve valid sibling attempts when independently verifiable. Suppress incomplete session summaries and derived durations. If session boundaries or split structure cannot be trusted, quarantine the entire session. Never emit placeholder rows or null metrics. Resolve issues after successful reprocessing.
 
@@ -518,7 +518,7 @@ garmin-weight-input/
 
 - [x] Register new router without breaking existing endpoints.
 - [x] Add persistent SQLite volume to Docker configuration.
-- [x] Require authentication on new bouldering endpoints including review and sync. Preserve existing integrations.
+- [x] Use the private network for access to analytics, review and sync. Preserve existing integrations.
 - [x] Configure narrowly scoped CORS for frontend origin(s).
 - [x] Verify container restarts preserve data.
 - [x] Document configuration and example API requests.
@@ -559,7 +559,7 @@ Use fixture-driven tests for Garmin parsing. Mock Garmin in all API, sync, and a
 | Timezone | `America/Halifax` |
 | Historical import | Trailing 30 days, then staged backfill up to four years |
 | Sync | On demand; optional periodic refresh |
-| API access | API key protected |
+| API access | Private network |
 | Trend calculations | Database aggregations on request |
 | Frontend | Out of scope |
 

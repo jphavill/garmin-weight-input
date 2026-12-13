@@ -1,21 +1,11 @@
-"""Authenticated sync controls, independent of existing Garmin routes."""
+"""Bouldering sync controls, independent of existing Garmin routes."""
 
 import logging
 import os
-import secrets
 from contextlib import asynccontextmanager
 from threading import Event, Thread
 
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    Depends,
-    HTTPException,
-    Query,
-    Request,
-    Security,
-)
-from fastapi.security import APIKeyHeader
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from sqlalchemy.exc import OperationalError
 
 from api.bouldering_analytics import router as analytics_router
@@ -24,16 +14,7 @@ from core.database import database
 from services.bouldering.jobs import Busy, CoolingDown, SyncRequest, reserve, status
 from services.bouldering.sync_service import run_job
 
-header = APIKeyHeader(name="X-API-Key", auto_error=False)
 log = logging.getLogger(__name__)
-
-
-def authorize(key: str | None = Security(header)):
-    expected = os.getenv("BOULDERING_API_KEY")
-    if not expected:
-        raise HTTPException(503, "Bouldering API key is not configured")
-    if not key or not secrets.compare_digest(key.encode(), expected.encode()):
-        raise HTTPException(401, "Invalid API key")
 
 
 def schedule(engine, stop):
@@ -51,19 +32,15 @@ def schedule(engine, stop):
 
 @asynccontextmanager
 async def lifespan(app):
-    engine = None
-    if os.getenv("BOULDERING_API_KEY"):
-        try:
-            engine = database()
-        except (OSError, OperationalError) as exc:
-            log.error("Bouldering storage unavailable (%s)", type(exc).__name__)
+    try:
+        engine = database()
+    except (OSError, OperationalError) as exc:
+        engine = None
+        log.error("Bouldering storage unavailable (%s)", type(exc).__name__)
     app.state.bouldering = engine
     stop = Event()
     worker = None
-    if (
-        engine is not None
-        and os.getenv("BOULDERING_AUTO_SYNC", "true").lower() == "true"
-    ):
+    if engine is not None and os.getenv("BOULDERING_AUTO_SYNC", "true").lower() == "true":
         worker = Thread(
             target=schedule, args=(engine, stop), daemon=True, name="bouldering-sync"
         )
@@ -85,9 +62,7 @@ def sync_engine(request: Request):
     return engine
 
 
-router = APIRouter(
-    prefix=PREFIX, tags=["Bouldering"], dependencies=[Depends(authorize)]
-)
+router = APIRouter(prefix=PREFIX, tags=["Bouldering"])
 
 
 @router.post("/sync", status_code=202)

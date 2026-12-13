@@ -7,13 +7,11 @@ from models.bouldering_db import metadata
 
 BASE = "/api/v1/bouldering"
 ORIGIN = "https://climb.example.org"
-KEY = "test-key"
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("BOULDERING_DB", str(tmp_path / "db.sqlite3"))
-    monkeypatch.setenv("BOULDERING_API_KEY", KEY)
     monkeypatch.setenv("BOULDERING_AUTO_SYNC", "false")
     monkeypatch.setenv("BOULDERING_CORS_ORIGINS", f"{ORIGIN}, http://localhost:4200")
     app = create_app()
@@ -22,7 +20,7 @@ def client(tmp_path, monkeypatch):
         yield browser
 
 
-def preflight(client, path, method="GET", headers="X-API-Key"):
+def preflight(client, path, method="GET", headers="Content-Type"):
     return client.options(
         path,
         headers={
@@ -32,22 +30,16 @@ def preflight(client, path, method="GET", headers="X-API-Key"):
     )
 
 
-def test_preflight_and_authorization(client):
-    result = preflight(client, BASE + "/sync", "POST", "Content-Type,X-API-Key")
+def test_preflight_and_reads(client):
+    result = preflight(client, BASE + "/sync", "POST")
     assert result.status_code == 200
     assert result.headers["access-control-allow-origin"] == ORIGIN
     assert "access-control-allow-credentials" not in result.headers
     assert "origin" in result.headers["vary"].lower()
     for path in ("/summary", "/review", "/sync/status"):
         response = client.get(BASE + path)
-        assert response.status_code == 401
-        assert response.headers["access-control-allow-origin"] == ORIGIN
-        response = client.get(BASE + path, headers={"X-API-Key": KEY})
         assert response.status_code == 200
         assert response.headers["access-control-allow-origin"] == ORIGIN
-    assert (
-        client.post(BASE + "/sync", headers={"X-API-Key": "invalid"}).status_code == 401
-    )
     client.headers["Origin"] = "http://localhost:4200"
     assert preflight(client, BASE + "/sessions").status_code == 200
 
@@ -75,9 +67,10 @@ def test_existing_routes_have_no_cors(client):
     assert client.get("/health").json() == {"status": "healthy"}
 
 
-def test_default_same_origin(monkeypatch):
+def test_default_same_origin(monkeypatch, tmp_path):
     monkeypatch.delenv("BOULDERING_CORS_ORIGINS", raising=False)
-    monkeypatch.delenv("BOULDERING_API_KEY", raising=False)
+    monkeypatch.setenv("BOULDERING_DB", str(tmp_path / "db.sqlite3"))
+    monkeypatch.setenv("BOULDERING_AUTO_SYNC", "false")
     with TestClient(create_app(), headers={"Origin": ORIGIN}) as browser:
         assert (
             "access-control-allow-origin"

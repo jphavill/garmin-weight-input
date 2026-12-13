@@ -52,10 +52,9 @@ def garmin(monkeypatch, docs, tmp_path):
 @pytest.fixture
 def client(tmp_path, monkeypatch, garmin):
     monkeypatch.setenv("BOULDERING_DB", str(tmp_path / "test.db"))
-    monkeypatch.setenv("BOULDERING_API_KEY", "testing")
     monkeypatch.setenv("BOULDERING_AUTO_SYNC", "false")
     command.upgrade(Config("alembic.ini"), "head")
-    with TestClient(app, headers={"X-API-Key": "testing"}) as client:
+    with TestClient(app) as client:
         yield client
 
 
@@ -77,9 +76,6 @@ def test_api(client):
         ).status_code
         == 422
     )
-    client.headers.clear()
-    assert client.post(URL).status_code == 401
-    assert client.get(URL + "/status").status_code == 401
     assert client.get("/health").status_code == 200
 
 
@@ -226,10 +222,15 @@ def test_throttle_respects_longer_retry_delay(client, garmin):
     assert sync(client)["retryAfter"] == (NOW + timedelta(days=1)).isoformat()
 
 
-def test_missing_api_key_disables_sync(client, monkeypatch, garmin):
-    monkeypatch.delenv("BOULDERING_API_KEY")
-    assert client.post(URL).status_code == 503
-    garmin.connectapi.assert_not_called()
+def test_scheduled_sync_uses_garmin_client(client, garmin):
+    from api.bouldering_routes import schedule
+
+    stop = Mock()
+    ticks = iter([False, True])
+    stop.wait.side_effect = lambda seconds: seconds == 60 and next(ticks)
+    schedule(app.state.bouldering, stop)
+    assert client.get(URL + "/status").json()["status"] == "success"
+    garmin.connectapi.assert_called()
 
 
 @pytest.mark.parametrize("code", [401, 403, 429])
@@ -261,18 +262,16 @@ def test_native_garmin_http_errors(client, monkeypatch, code):
         assert "login" in result["error"]
 
 
-@pytest.mark.parametrize("enabled", [False, True])
-def test_startup_without_storage(monkeypatch, enabled):
+def test_startup_without_storage(monkeypatch):
     from api import bouldering_routes
 
-    monkeypatch.setenv("BOULDERING_API_KEY", "testing" if enabled else "")
     database = Mock(side_effect=PermissionError)
     monkeypatch.setattr(bouldering_routes, "database", database)
-    with TestClient(app, headers={"X-API-Key": "testing"}) as client:
+    with TestClient(app) as client:
         assert client.get("/health").status_code == 200
         assert client.get(URL + "/status").status_code == 503
         assert client.post(URL).status_code == 503
-    assert database.call_count == int(enabled)
+    database.assert_called_once_with()
 
 
 @pytest.mark.parametrize("job_id", [0, -1, 2**63])
@@ -296,3 +295,19 @@ def test_native_retry_policy(client, garmin, code, attempts):
     garmin.connectapi.side_effect = GarminConnectConnectionError(f"API Error {code}")
     assert sync(client)["status"] == "failed"
     assert garmin.connectapi.call_count == attempts
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_scheduler_startup(monkeypatch, tmp_path, enabled):
+    from api import bouldering_routes
+
+    monkeypatch.setenv("BOULDERING_DB", str(tmp_path / "scheduler.db"))
+    monkeypatch.setenv("BOULDERING_AUTO_SYNC", str(enabled))
+    thread = Mock()
+    monkeypatch.setattr(bouldering_routes, "Thread", thread)
+    with TestClient(app):
+        assert app.state.bouldering is not None
+        if enabled:
+            thread.return_value.start.assert_called_once_with()
+        else:
+            thread.assert_not_called()
