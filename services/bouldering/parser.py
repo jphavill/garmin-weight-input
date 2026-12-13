@@ -117,6 +117,17 @@ def parse(activity_id, documents):
             return result
         if row.get("type") == "CLIMB_REST":
             continue
+        # Older Garmin exports append a workout interval after the climb splits.
+        if (
+            row.get("type") == "INTERVAL_ACTIVE"
+            and active_count
+            and i == len(rows) - 1
+            and row.get("startTimeGMT")
+            and row["startTimeGMT"] == rows[0].get("startTimeGMT")
+            and row.get("gradeValue") is None
+            and row.get("status") is None
+        ):
+            continue
         if row.get("type") != "CLIMB_ACTIVE":
             result.reject(
                 "typed_splits",

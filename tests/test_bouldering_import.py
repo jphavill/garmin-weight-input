@@ -11,6 +11,21 @@ from services.bouldering.parser import parse
 from services.bouldering.repository import import_activity
 
 
+def test_legacy_workout_interval(docs):
+    rows = docs["typed_splits"]["splits"]
+    rows[0]["startTimeGMT"] = docs["activity"]["summaryDTO"]["startTimeGMT"]
+    expected = parse(1, docs)
+    rows.append({
+        "messageIndex": len(rows),
+        "type": "INTERVAL_ACTIVE",
+        "startTimeGMT": rows[0]["startTimeGMT"],
+        "duration": 5157.911,
+    })
+    assert parse(1, docs) == expected
+    rows[-1]["status"] = "CLIMB_COMPLETED"
+    assert parse(1, docs).session is None
+
+
 def test_sample(docs):
     result = parse(1, docs)
     assert not result.issues
